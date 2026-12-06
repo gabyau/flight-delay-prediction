@@ -18,6 +18,7 @@ import pandas as pd
 
 from features import CLASS_NAMES, ROOT, load_dataset
 from metrics import score
+from splits import MODEL_YEARS
 
 RESULTS_DIR = ROOT / "results"
 
@@ -87,6 +88,7 @@ def main():
     Returns: process exit code.
     """
     df = load_dataset()
+    df = df[df["Year"].isin(MODEL_YEARS) | (df["split"] == "test")]
     train = df[df["split"] == "train"]
     lookup = fit_lookup(train)
 

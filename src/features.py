@@ -116,7 +116,15 @@ def load_dataset():
     route_code = (df["Origin"].cat.codes.astype("int32") * 10000
                   + df["Dest"].cat.codes.astype("int32"))
     df["route"] = route_code.astype("category")
-    df["CRSElapsedTime"] = pd.to_numeric(df["CRSElapsedTime"], errors="coerce")
+    # Data errors in the source: a few flights have negative or missing scheduled
+    # durations. Durations under 10 minutes are treated as missing; LightGBM
+    # handles missing values natively and logistic regression fills the median.
+    elapsed = pd.to_numeric(df["CRSElapsedTime"], errors="coerce")
+    invalid = elapsed.isna() | (elapsed < 10)
+    if invalid.any():
+        print(f"  {invalid.sum()} flights with a missing or invalid scheduled duration "
+              "(set to missing)")
+    df["CRSElapsedTime"] = elapsed.where(~invalid)
     for col in ["Month", "DayOfWeek", "Year"]:
         df[col] = df[col].astype("int16")
     df["Distance"] = df["Distance"].astype("float32")

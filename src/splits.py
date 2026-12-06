@@ -9,7 +9,10 @@ multi-day events (storms) are not split between training and validation.
 import numpy as np
 import pandas as pd
 
-TRAIN_YEARS = (2023, 2024, 2025)
+TRAIN_YEARS = (2023, 2024, 2025)  # pool from which validation weeks are drawn
+# Years actually used to fit and validate the models. 2023 was dropped after the
+# year check (results/year_check.json): it did not improve 2025 validation weeks.
+MODEL_YEARS = (2024, 2025)
 TEST_START, TEST_END = "2026-01-01", "2026-09-30"
 VALIDATION_SHARE = 0.15
 RANDOM_SEED = 15561

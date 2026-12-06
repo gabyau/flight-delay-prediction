@@ -29,6 +29,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from baseline import fit_lookup, predict_lookup
+from splits import MODEL_YEARS
 from features import CATEGORICAL, CLASS_NAMES, DATA_DIR, FEATURES, ROOT, load_dataset
 from metrics import score
 
@@ -66,19 +67,24 @@ def sample(df, n, seed=SEED):
     return df.sample(n=min(n, len(df)), random_state=seed)
 
 
-def train_lightgbm(train, valid, max_rounds=2000):
+def train_lightgbm(train, valid, features=None, params=None, max_rounds=2000):
     """Fit LightGBM, stopping when validation log loss stops improving.
 
-    train: DataFrame of training flights with FEATURES and target.
+    train: DataFrame of training flights with the features and target.
     valid: DataFrame of validation flights used only for early stopping.
+    features: list of feature columns; defaults to FEATURES.
+    params: dict of LightGBM settings that override LGB_PARAMS.
     max_rounds: upper limit on boosting rounds.
     Returns: fitted lightgbm.Booster.
     """
-    dtrain = lgb.Dataset(train[FEATURES], train["target"],
-                         categorical_feature=CATEGORICAL, free_raw_data=True)
-    dvalid = lgb.Dataset(valid[FEATURES], valid["target"], reference=dtrain)
+    features = FEATURES if features is None else features
+    cats = [c for c in CATEGORICAL if c in features]
+    dtrain = lgb.Dataset(train[features], train["target"],
+                         categorical_feature=cats, free_raw_data=True)
+    dvalid = lgb.Dataset(valid[features], valid["target"], reference=dtrain)
     return lgb.train(
-        LGB_PARAMS, dtrain, num_boost_round=max_rounds, valid_sets=[dvalid],
+        {**LGB_PARAMS, **(params or {})}, dtrain, num_boost_round=max_rounds,
+        valid_sets=[dvalid],
         callbacks=[lgb.early_stopping(30, verbose=False), lgb.log_evaluation(100)],
     )
 
@@ -195,6 +201,8 @@ def main():
         with open(RESULTS_DIR / "year_check.json", "w") as f:
             json.dump(check, f, indent=2, default=float)
 
+    # Keep 2024-2025 for training and validation; the 2026 test set is unchanged.
+    df = df[df["Year"].isin(MODEL_YEARS) | (df["split"] == "test")]
     train_pool = df[df["split"] == "train"]
     stop = sample(df[df["split"] == "validation"], EARLY_STOP_SAMPLE, seed=SEED + 1)
 

@@ -21,6 +21,16 @@ CLASS_NAMES = ["on_time", "delayed", "disrupted"]
 CATEGORICAL = ["Reporting_Airline", "Origin", "Dest", "route"]
 NUMERIC = ["Month", "DayOfWeek", "dep_hour", "arr_hour", "CRSElapsedTime",
            "Distance", "days_to_holiday"]
+# Schedule congestion: counts of scheduled flights, known from the published
+# schedule at booking time. Counts cover only BTS reporting carriers.
+# Tested and left out of the final models: they did not improve validation or
+# test results (results/congestion_check.json). Set USE_CONGESTION = True to
+# reproduce that run.
+CONGESTION = ["origin_hour_deps", "dest_hour_arrs", "origin_day_deps",
+              "carrier_day_flights", "carrier_origin_day_deps"]
+USE_CONGESTION = False
+if USE_CONGESTION:
+    NUMERIC = NUMERIC + CONGESTION
 FEATURES = CATEGORICAL + NUMERIC
 
 # US federal holidays (observed dates). Holiday travel peaks are captured
@@ -66,6 +76,25 @@ def hhmm_to_hour(values):
     return hours.where(hours < 24, 0)
 
 
+def add_congestion(df):
+    """Add counts of scheduled flights sharing the same airport, hour, day or carrier.
+
+    df: DataFrame of all scheduled flights with FlightDate, Origin, Dest,
+        Reporting_Airline, dep_hour and arr_hour. Modified in place.
+    Returns: None.
+    """
+    groups = {
+        "origin_hour_deps": ["FlightDate", "Origin", "dep_hour"],
+        "dest_hour_arrs": ["FlightDate", "Dest", "arr_hour"],
+        "origin_day_deps": ["FlightDate", "Origin"],
+        "carrier_day_flights": ["FlightDate", "Reporting_Airline"],
+        "carrier_origin_day_deps": ["FlightDate", "Reporting_Airline", "Origin"],
+    }
+    for name, cols in groups.items():
+        df[name] = df.groupby(cols, observed=True)["FlightDate"].transform("size") \
+            .astype("int32")
+
+
 def concat_months(files, columns):
     """Read monthly files and stack them, keeping text columns as compact categories.
 
@@ -103,15 +132,19 @@ def load_dataset():
 
     df["target"] = make_target(df)
     df.drop(columns=["ArrDel15", "Cancelled", "Diverted"], inplace=True)
-    df = df[df["target"] >= 0]
 
+    # Congestion is counted over every scheduled flight (cancelled ones included)
+    # before any rows are dropped, since all of them were on the schedule.
     df["FlightDate"] = pd.to_datetime(df["FlightDate"])
+    df["dep_hour"] = hhmm_to_hour(df["CRSDepTime"])
+    df["arr_hour"] = hhmm_to_hour(df["CRSArrTime"])
+    add_congestion(df)
+
+    df = df[df["target"] >= 0]
     df["split"] = assign_split(df).astype("category")
     df = df[df["split"] != "dropped"].reset_index(drop=True)
     df["storm_day"] = storm_mask(df) & (df["split"] == "test")
 
-    df["dep_hour"] = hhmm_to_hour(df["CRSDepTime"])
-    df["arr_hour"] = hhmm_to_hour(df["CRSArrTime"])
     df["days_to_holiday"] = days_to_nearest_holiday(df["FlightDate"])
     route_code = (df["Origin"].cat.codes.astype("int32") * 10000
                   + df["Dest"].cat.codes.astype("int32"))

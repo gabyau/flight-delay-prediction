@@ -30,7 +30,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 
 from baseline import fit_lookup, predict_lookup
 from splits import MODEL_YEARS
-from features import CATEGORICAL, CLASS_NAMES, DATA_DIR, FEATURES, ROOT, load_dataset
+from features import CONGESTION, USE_CONGESTION, CATEGORICAL, CLASS_NAMES, DATA_DIR, FEATURES, ROOT, load_dataset
 from metrics import score
 
 RESULTS_DIR = ROOT / "results"
@@ -94,15 +94,15 @@ def build_logreg():
 
     Categorical inputs (carrier, airports, route, month, weekday, hours, holiday
     distance) are one-hot encoded; categories seen fewer than 50 times in
-    training are pooled, and unseen ones are ignored. Distance and scheduled
-    duration are log-scaled and standardized, with missing values filled by
-    the training median.
+    training are pooled, and unseen ones are ignored. Distance, scheduled
+    duration and the congestion counts are log-scaled and standardized, with
+    missing values filled by the training median.
 
     Returns: unfitted scikit-learn Pipeline.
     """
     onehot_cols = CATEGORICAL + ["Month", "DayOfWeek", "dep_hour", "arr_hour",
                                  "days_to_holiday"]
-    numeric_cols = ["Distance", "CRSElapsedTime"]
+    numeric_cols = ["Distance", "CRSElapsedTime"] + (CONGESTION if USE_CONGESTION else [])
     pre = ColumnTransformer([
         ("onehot", OneHotEncoder(handle_unknown="infrequent_if_exist",
                                  min_frequency=50, dtype=np.float32), onehot_cols),

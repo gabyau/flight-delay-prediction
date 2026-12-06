@@ -1,7 +1,7 @@
 """Download BTS on-time performance files and keep only the columns we need.
 
 Usage (from the repository root):
-    python src/download_data.py                  # 2025-01 to 2026-09
+    python src/download_data.py                  # 2023-01 to 2026-09
     python src/download_data.py --start 2025-01 --end 2025-03
 
 Each month is saved as data/processed/flights_YYYY_MM.parquet. Months that are
@@ -112,7 +112,7 @@ def main():
     Returns: process exit code (0 if every month was saved or already present).
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--start", default="2025-01", help="first month, YYYY-MM")
+    parser.add_argument("--start", default="2023-01", help="first month, YYYY-MM")
     parser.add_argument("--end", default="2026-09", help="last month, YYYY-MM")
     args = parser.parse_args()
 

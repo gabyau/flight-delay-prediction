@@ -5,7 +5,7 @@ MIT 15.561 (Digital Revolution), Fall 2026, Homework 4.
 Predicts, at booking time, the probability that a domestic US flight will be
 on time, delayed 15+ minutes, or cancelled/diverted.
 
-> Status: data downloaded and class shares measured. Models and webpage not built yet.
+> Status: data, splits and non-AI baseline done. Models and webpage not built yet.
 
 ## Design decisions
 
@@ -16,7 +16,9 @@ on time, delayed 15+ minutes, or cancelled/diverted.
 | Target (3 classes) | On time (arrived < 15 min late); Delayed (arrived 15+ min late); Disrupted (cancelled or diverted) |
 | Features | Only what is known at booking: carrier, origin, destination, month, day of week, scheduled departure hour, distance, holiday proximity, historical route rates (computed on training data only) |
 | Excluded (leakage) | Departure delay, actual times, taxi times, delay causes, cancellation code, tail number |
-| Time split | Train on 2025, test on Jan to Sep 2026 (latest available). Validation for tuning and thresholds comes from the end of the training period |
+| Time split | Training pool 2023 to 2025; test Jan to Sep 2026 (latest available), all days kept. Validation = a random 15% of whole weeks from the training pool (seed 15561), so multi-day storms are not split between training and validation |
+| Excluded from training (non-weather one-offs) | FAA shutdown flight cuts, Nov 7 to 15, 2025 (all carriers); PSA Airlines (OH), Jan 30 to Feb 1, 2025; CrowdStrike outage, Jul 19, 2024 (all carriers) and Jul 19 to 23, 2024 (Delta). Windows chosen where daily disruption share left and returned to its normal level. Storm days are kept |
+| Storm check | Test results are also reported without the Jan 24 to 27 and Feb 22 to 24, 2026 storm windows |
 | Models | LightGBM (gradient boosting) vs. multinomial logistic regression |
 | Non-AI baseline | Historical share of each class by carrier, route, month and departure hour |
 | Metrics | Per-class PR-AUC, calibration, confusion matrix, precision/recall at a chosen threshold |
@@ -46,8 +48,9 @@ Requires Python 3.10+.
 
 ```bash
 pip install -r requirements.txt
-python src/download_data.py      # about 12.3M flights, Jan 2025 to Sep 2026 (roughly 10 minutes)
+python src/download_data.py --start 2023-01 --end 2026-09   # about 26M flights (roughly 15 minutes)
 python src/class_balance.py      # class shares -> results/class_balance.csv
+python src/baseline.py           # non-AI baseline -> results/baseline_metrics.json
 ```
 
 Later steps (features, models, evaluation, figures) will be added here as they are built.

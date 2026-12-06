@@ -1,0 +1,50 @@
+{
+  "validation": {
+    "flights": 3147632,
+    "log_loss": 0.58656125391847,
+    "on_time_share": 0.767587507052921,
+    "on_time_pr_auc": 0.8451448017855574,
+    "on_time_roc_auc": 0.6409789278862734,
+    "on_time_mean_predicted": 0.782385350655596,
+    "delayed_share": 0.21396719819851875,
+    "delayed_pr_auc": 0.32540499651303384,
+    "delayed_roc_auc": 0.6435348601250128,
+    "delayed_mean_predicted": 0.20181405339359232,
+    "disrupted_share": 0.018445294748560187,
+    "disrupted_pr_auc": 0.03260476505140125,
+    "disrupted_roc_auc": 0.641381975852764,
+    "disrupted_mean_predicted": 0.015800595950811753
+  },
+  "test": {
+    "flights": 5298998,
+    "log_loss": 0.6319209029005484,
+    "on_time_share": 0.7468968661622443,
+    "on_time_pr_auc": 0.8176103200206948,
+    "on_time_roc_auc": 0.6177759524109757,
+    "on_time_mean_predicted": 0.766056179129691,
+    "delayed_share": 0.2292229587555987,
+    "delayed_pr_auc": 0.31762138670851275,
+    "delayed_roc_auc": 0.6174574117900111,
+    "delayed_mean_predicted": 0.2171645655259171,
+    "disrupted_share": 0.02388017508215704,
+    "disrupted_pr_auc": 0.04460364075161169,
+    "disrupted_roc_auc": 0.6466620600585861,
+    "disrupted_mean_predicted": 0.016779255344391793
+  },
+  "test_no_storms": {
+    "flights": 5173486,
+    "log_loss": 0.6139320188674471,
+    "on_time_share": 0.7515379378624008,
+    "on_time_pr_auc": 0.821713461666933,
+    "on_time_roc_auc": 0.6194804508587742,
+    "on_time_mean_predicted": 0.7658738791863381,
+    "delayed_share": 0.22921333893626078,
+    "delayed_pr_auc": 0.3185770236644977,
+    "delayed_roc_auc": 0.6186551097226235,
+    "delayed_mean_predicted": 0.21748121700126738,
+    "disrupted_share": 0.019248723201338518,
+    "disrupted_pr_auc": 0.03722818055799781,
+    "disrupted_roc_auc": 0.6432871247447325,
+    "disrupted_mean_predicted": 0.016644903812394522
+  }
+}

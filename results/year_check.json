@@ -1,0 +1,72 @@
+{
+  "2024-2025": {
+    "rounds": 18,
+    "all_validation_weeks": {
+      "flights": 3147632,
+      "log_loss": 0.5827476786242833,
+      "on_time_share": 0.767587507052921,
+      "on_time_pr_auc": 0.8513685565828379,
+      "on_time_roc_auc": 0.6449922279685758,
+      "on_time_mean_predicted": 0.7682690872089933,
+      "delayed_share": 0.21396719819851875,
+      "delayed_pr_auc": 0.3213281773779031,
+      "delayed_roc_auc": 0.6492889691271457,
+      "delayed_mean_predicted": 0.21304877712118264,
+      "disrupted_share": 0.018445294748560187,
+      "disrupted_pr_auc": 0.02934243796861159,
+      "disrupted_roc_auc": 0.6340020513739093,
+      "disrupted_mean_predicted": 0.018682135669824056
+    },
+    "validation_weeks_2025": {
+      "flights": 1304707,
+      "log_loss": 0.607622559027021,
+      "on_time_share": 0.755159587554907,
+      "on_time_pr_auc": 0.845690238921186,
+      "on_time_roc_auc": 0.6501276037056343,
+      "on_time_mean_predicted": 0.7626603374039174,
+      "delayed_share": 0.22109178535870505,
+      "delayed_pr_auc": 0.33828664803119013,
+      "delayed_roc_auc": 0.6535657425966992,
+      "delayed_mean_predicted": 0.21660989677517162,
+      "disrupted_share": 0.023748627086387978,
+      "disrupted_pr_auc": 0.04064874508666136,
+      "disrupted_roc_auc": 0.6502972134728261,
+      "disrupted_mean_predicted": 0.020729765820910975
+    }
+  },
+  "2023-2025": {
+    "rounds": 24,
+    "all_validation_weeks": {
+      "flights": 3147632,
+      "log_loss": 0.5802194221978345,
+      "on_time_share": 0.767587507052921,
+      "on_time_pr_auc": 0.8531117541268363,
+      "on_time_roc_auc": 0.6498132306062385,
+      "on_time_mean_predicted": 0.7776256343437218,
+      "delayed_share": 0.21396719819851875,
+      "delayed_pr_auc": 0.33093051623600334,
+      "delayed_roc_auc": 0.6543276258105579,
+      "delayed_mean_predicted": 0.20602670616997776,
+      "disrupted_share": 0.018445294748560187,
+      "disrupted_pr_auc": 0.02926894583886472,
+      "disrupted_roc_auc": 0.6245003031680272,
+      "disrupted_mean_predicted": 0.016347659486300625
+    },
+    "validation_weeks_2025": {
+      "flights": 1304707,
+      "log_loss": 0.6085854069631746,
+      "on_time_share": 0.755159587554907,
+      "on_time_pr_auc": 0.8433852923960039,
+      "on_time_roc_auc": 0.6454417430340134,
+      "on_time_mean_predicted": 0.7725227090720518,
+      "delayed_share": 0.22109178535870505,
+      "delayed_pr_auc": 0.3368307113398989,
+      "delayed_roc_auc": 0.6494131004577436,
+      "delayed_mean_predicted": 0.20996373437217178,
+      "disrupted_share": 0.023748627086387978,
+      "disrupted_pr_auc": 0.040785588984248645,
+      "disrupted_roc_auc": 0.6426361806787103,
+      "disrupted_mean_predicted": 0.017513556555776445
+    }
+  }
+}

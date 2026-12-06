@@ -5,7 +5,7 @@ MIT 15.561 (Digital Revolution), Fall 2026, Homework 4.
 Predicts, at booking time, the probability that a domestic US flight will be
 on time, delayed 15+ minutes, or cancelled/diverted.
 
-> Status: design stage. Code, results and webpage are not built yet.
+> Status: data downloaded and class shares measured. Models and webpage not built yet.
 
 ## Design decisions
 
@@ -42,7 +42,15 @@ docs/       Webpage (GitHub Pages)
 
 ## How to reproduce
 
-To be written once the pipeline exists.
+Requires Python 3.10+.
+
+```bash
+pip install -r requirements.txt
+python src/download_data.py      # about 12.3M flights, Jan 2025 to Sep 2026 (roughly 10 minutes)
+python src/class_balance.py      # class shares -> results/class_balance.csv
+```
+
+Later steps (features, models, evaluation, figures) will be added here as they are built.
 
 ## AI use
 

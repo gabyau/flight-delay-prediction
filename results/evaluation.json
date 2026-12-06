@@ -590,5 +590,70 @@
       "validation": 0.020108394121682378,
       "test": 0.02388017508215704
     }
+  },
+  "risk_bands": {
+    "lightgbm": {
+      "low_cutoff": 0.18374407291412354,
+      "high_cutoff": 0.3662198662757874,
+      "bands": {
+        "low": {
+          "share_of_flights": 0.3552086639776048,
+          "not_on_time": 0.13976304954177182,
+          "disrupted": 0.01647124452118475
+        },
+        "medium": {
+          "share_of_flights": 0.5194555649954954,
+          "not_on_time": 0.28400338008438586,
+          "disrupted": 0.025418932105497578
+        },
+        "high": {
+          "share_of_flights": 0.1253357710268998,
+          "not_on_time": 0.44624891214989293,
+          "disrupted": 0.038500106902917094
+        }
+      }
+    },
+    "logreg": {
+      "low_cutoff": 0.17197139263153077,
+      "high_cutoff": 0.4008340120315552,
+      "bands": {
+        "low": {
+          "share_of_flights": 0.337757251465277,
+          "not_on_time": 0.14167255660627734,
+          "disrupted": 0.015051612632872847
+        },
+        "medium": {
+          "share_of_flights": 0.5718783060495588,
+          "not_on_time": 0.2858402010043618,
+          "disrupted": 0.024926560413835615
+        },
+        "high": {
+          "share_of_flights": 0.09036444248516418,
+          "not_on_time": 0.4624207200302397,
+          "disrupted": 0.05025676581579271
+        }
+      }
+    },
+    "baseline": {
+      "low_cutoff": 0.1769181489944458,
+      "high_cutoff": 0.35394060611724854,
+      "bands": {
+        "low": {
+          "share_of_flights": 0.29032507655220857,
+          "not_on_time": 0.16835583243198268,
+          "disrupted": 0.015175841376154423
+        },
+        "medium": {
+          "share_of_flights": 0.5974616333125621,
+          "not_on_time": 0.26704228875521646,
+          "disrupted": 0.02508032349236311
+        },
+        "high": {
+          "share_of_flights": 0.11221329013522933,
+          "not_on_time": 0.39814973646946444,
+          "disrupted": 0.04001056140244661
+        }
+      }
+    }
   }
 }

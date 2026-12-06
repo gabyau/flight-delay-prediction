@@ -4,8 +4,11 @@ Headline outcome: "not on time" = delayed 15+ minutes, cancelled or diverted.
 Its probability is 1 minus the on-time probability of each three-class model.
 Second layer: the "disrupted" (cancelled or diverted) class on its own.
 
-Thresholds are chosen on validation weeks only, then applied unchanged to the
-2026 test flights.
+Risk bands (the traveler-facing label): low = safest 30%, medium = middle 60%,
+high = riskiest 10%, with cutoffs set on each model's validation predictions and
+then applied unchanged to the 2026 test flights. The F1-maximizing threshold is
+also reported for reference; it flags over half of all flights, which is why the
+bands are used instead.
 
 Usage (from the repository root, after src/models.py):
     python src/evaluate.py
@@ -24,6 +27,8 @@ from features import DATA_DIR, ROOT
 
 RESULTS_DIR = ROOT / "results"
 MODELS = ["lightgbm", "logreg", "baseline"]
+BAND_QUANTILES = (0.30, 0.90)  # low below the first, high at or above the second
+BANDS = ["low", "medium", "high"]
 
 
 def load_predictions():
@@ -74,6 +79,27 @@ def at_threshold(y, score, threshold):
             "recall": float(recall), "f1": float(f1)}
 
 
+def risk_bands(valid_score, test_score, test):
+    """Set band cutoffs on validation and describe each band on test flights.
+
+    valid_score: array of validation probabilities (used only for cutoffs).
+    test_score: array of test probabilities.
+    test: DataFrame of test flights with is_not_on_time and is_disrupted.
+    Returns: dict with the two cutoffs and, per band, its share of flights and
+        the actual not-on-time and disrupted rates.
+    """
+    low_cut, high_cut = np.quantile(valid_score, BAND_QUANTILES)
+    band = np.select([test_score < low_cut, test_score >= high_cut],
+                     ["low", "high"], default="medium")
+    rows = {}
+    for b in BANDS:
+        mask = band == b
+        rows[b] = {"share_of_flights": float(mask.mean()),
+                   "not_on_time": float(test["is_not_on_time"].to_numpy()[mask].mean()),
+                   "disrupted": float(test["is_disrupted"].to_numpy()[mask].mean())}
+    return {"low_cutoff": float(low_cut), "high_cutoff": float(high_cut), "bands": rows}
+
+
 def decile_table(y, score):
     """Actual outcome rate and mean prediction in each tenth of predicted risk.
 
@@ -118,6 +144,11 @@ def main():
         out["monthly"][outcome] = [{"month": int(mo), **{k: float(v) for k, v in r.items()}}
                                    for mo, r in monthly.iterrows()]
 
+    out["risk_bands"] = {
+        m: risk_bands(valid[f"{m}_not_on_time"].to_numpy(),
+                      test[f"{m}_not_on_time"].to_numpy(), test)
+        for m in MODELS}
+
     with open(RESULTS_DIR / "evaluation.json", "w") as f:
         json.dump(out, f, indent=2)
 
@@ -131,6 +162,14 @@ def main():
                   f"test: flags {r['flagged_share']:.1%}, precision {r['precision']:.1%}, "
                   f"recall {r['recall']:.1%} | safest 10% {d[0]['actual']:.1%}, "
                   f"riskiest 10% {d[-1]['actual']:.1%}")
+    print("\nRisk bands on 2026 test flights (cutoffs from validation)")
+    for m in MODELS:
+        rb = out["risk_bands"][m]
+        parts = [f"{b} {rb['bands'][b]['share_of_flights']:.0%} of flights -> "
+                 f"{rb['bands'][b]['not_on_time']:.1%} not on time, "
+                 f"{rb['bands'][b]['disrupted']:.1%} disrupted" for b in BANDS]
+        print(f"  {m:9s} cutoffs {rb['low_cutoff']:.3f}/{rb['high_cutoff']:.3f}: "
+              + " | ".join(parts))
     print(f"\nSaved {RESULTS_DIR / 'evaluation.json'}")
     return 0
 

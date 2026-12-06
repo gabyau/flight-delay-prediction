@@ -5,7 +5,7 @@ MIT 15.561 (Digital Revolution), Fall 2026, Homework 4.
 Predicts, at booking time, the probability that a domestic US flight will be
 on time, delayed 15+ minutes, or cancelled/diverted.
 
-> Status: baseline and both models trained and scored. Thresholds, figures and webpage not built yet.
+> Status: models trained and evaluated. Webpage not built yet.
 
 ## Design decisions
 
@@ -22,7 +22,9 @@ on time, delayed 15+ minutes, or cancelled/diverted.
 | Storm check | Test results are also reported without the Jan 24 to 27 and Feb 22 to 24, 2026 storm windows |
 | Models | LightGBM (gradient boosting) vs. multinomial logistic regression |
 | Non-AI baseline | Historical share of each class by carrier, route, month and departure hour |
-| Metrics | Per-class PR-AUC, calibration, confusion matrix, precision/recall at a chosen threshold |
+| Headline outcome | Not on time = delayed 15+ min, cancelled or diverted (1 minus the on-time probability). Cancelled/diverted shown as a second layer |
+| Risk bands | Low = safest 30%, medium = middle 60%, high = riskiest 10%, cutoffs set on validation predictions. The F1-maximizing threshold is reported for reference but flags over half of flights |
+| Metrics | Per-class PR-AUC and ROC-AUC, log loss, calibration by decile, actual rates by risk band and decile |
 
 ## Data source
 
@@ -54,6 +56,7 @@ python src/class_balance.py      # class shares -> results/class_balance.csv
 python src/baseline.py           # non-AI baseline -> results/baseline_metrics.json
 python src/models.py             # year check + LightGBM + logistic regression -> results/model_metrics.json (about 10 minutes)
 python src/tune.py               # LightGBM variants on validation weeks -> results/tuning.json
+python src/evaluate.py           # risk bands, thresholds, deciles, monthly -> results/evaluation.json
 ```
 
 Later steps (features, models, evaluation, figures) will be added here as they are built.

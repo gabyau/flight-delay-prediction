@@ -1,0 +1,18 @@
+# Raw and processed BTS data are large; recreate them with the download script
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Secrets (none expected; BTS data needs no key)
+.env
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS
+.DS_Store

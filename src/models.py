@@ -191,8 +191,9 @@ def main():
 
     if not args.skip_year_check:
         print("Year check (does adding 2023 help?)")
+        check = year_check(df)
         with open(RESULTS_DIR / "year_check.json", "w") as f:
-            json.dump(year_check(df), f, indent=2, default=float)
+            json.dump(check, f, indent=2, default=float)
 
     train_pool = df[df["split"] == "train"]
     stop = sample(df[df["split"] == "validation"], EARLY_STOP_SAMPLE, seed=SEED + 1)

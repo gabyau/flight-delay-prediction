@@ -1,0 +1,43 @@
+{
+  "flights_by_split": {
+    "train": 12045493,
+    "test": 5298998,
+    "validation": 1829435
+  },
+  "validation_weeks": 14,
+  "training_weeks": 91,
+  "storm_day_test_flights": 125512,
+  "carriers": 15,
+  "airports": 366,
+  "routes": 7690,
+  "excluded_events": [
+    {
+      "start": "2025-11-07",
+      "end": "2025-11-15",
+      "carrier": null,
+      "reason": "FAA-ordered flight cuts during the government shutdown",
+      "flights": 170237
+    },
+    {
+      "start": "2025-01-30",
+      "end": "2025-02-01",
+      "carrier": "OH",
+      "reason": "PSA Airlines disruption after the Jan 29 collision near Washington National",
+      "flights": 2028
+    },
+    {
+      "start": "2024-07-19",
+      "end": "2024-07-19",
+      "carrier": null,
+      "reason": "CrowdStrike software outage, all carriers",
+      "flights": 21468
+    },
+    {
+      "start": "2024-07-19",
+      "end": "2024-07-23",
+      "carrier": "DL",
+      "reason": "CrowdStrike software outage, Delta's extended recovery",
+      "flights": 15185
+    }
+  ]
+}

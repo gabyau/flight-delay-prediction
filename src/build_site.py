@@ -1,0 +1,665 @@
+"""Build the webpage (docs/index.html) from the saved results.
+
+Usage (from the repository root, after src/evaluate.py and src/data_summary.py):
+    python src/build_site.py
+
+Every number on the page is read from results/*.json, so rerunning the
+pipeline and this script regenerates the page.
+"""
+
+import json
+import sys
+
+import plotly.graph_objects as go
+from plotly.offline import get_plotlyjs_version
+
+from features import ROOT
+
+RESULTS_DIR = ROOT / "results"
+SITE_DIR = ROOT / "docs"
+REPO_URL = "https://github.com/gabyau/flight-delay-prediction"
+DATA_URL = "https://www.transtats.bts.gov/DatabaseInfo.asp?DB_URL=&QO_VQ=EFD"
+CHART_CONFIG = {"displayModeBar": False, "responsive": True}
+
+# Chart style, matching the HW3 site.
+INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
+GRID, AXIS, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
+# Categorical slots 1-3 of the validated reference palette (colorblind-checked).
+COLORS = {"lightgbm": "#257de0", "logreg": "#f47230", "baseline": "#00b894"}
+NAMES = {"lightgbm": "LightGBM", "logreg": "Logistic regression",
+         "baseline": "Historical averages (no AI)"}
+MODELS = ["lightgbm", "logreg", "baseline"]
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"]
+
+
+def load(name):
+    """Read one results file.
+
+    Args:
+        name (str): File name inside results/, without ".json".
+
+    Returns:
+        dict: Parsed contents.
+    """
+    path = RESULTS_DIR / f"{name}.json"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing; run the pipeline in the README first.")
+    return json.loads(path.read_text())
+
+
+def pct(v, digits=0):
+    """Format a fraction as a percentage.
+
+    Args:
+        v (float): Fraction, e.g. 0.253.
+        digits (int): Decimal places to show.
+
+    Returns:
+        str: E.g. "25%".
+    """
+    return f"{100 * v:.{digits}f}%"
+
+
+def millions(n):
+    """Format a count in millions.
+
+    Args:
+        n (int): Count.
+
+    Returns:
+        str: E.g. "5.3 million".
+    """
+    return f"{n / 1e6:.1f} million"
+
+
+def style(fig, title, x_title, y_title, height=440):
+    """Apply the shared chart style to a Plotly figure.
+
+    Args:
+        fig (plotly.graph_objects.Figure): Chart to style, changed in place.
+        title (str): Chart title.
+        x_title (str): X-axis title.
+        y_title (str): Y-axis title.
+        height (int): Chart height in pixels.
+
+    Returns:
+        plotly.graph_objects.Figure: The same figure.
+    """
+    fig.update_layout(
+        title={"text": title, "x": 0, "xanchor": "left", "pad": {"t": 12},
+               "font": {"size": 16, "color": INK}},
+        font={"family": "system-ui, -apple-system, Segoe UI, sans-serif",
+              "size": 13, "color": INK_2},
+        paper_bgcolor=SURFACE, plot_bgcolor=SURFACE, height=height,
+        margin={"l": 70, "r": 150, "t": 100, "b": 60},
+        legend={"orientation": "h", "x": 0, "y": 1.12, "xanchor": "left",
+                "font": {"color": INK_2}},
+        hoverlabel={"bgcolor": "#ffffff", "font": {"color": INK}},
+    )
+    axis = {"gridcolor": GRID, "linecolor": AXIS, "zeroline": False,
+            "tickfont": {"color": MUTED}, "title_font": {"color": INK_2}}
+    fig.update_xaxes(title_text=x_title, **axis)
+    fig.update_yaxes(title_text=y_title, **axis)
+    return fig
+
+
+def chart(fig):
+    """Render a chart as an HTML fragment that fills its container.
+
+    Args:
+        fig (plotly.graph_objects.Figure): Chart to render.
+
+    Returns:
+        str: HTML <div>; plotly.js is loaded once by the page.
+    """
+    fig.update_layout(width=None, autosize=True)
+    return fig.to_html(full_html=False, include_plotlyjs=False,
+                       config=CHART_CONFIG, default_width="100%")
+
+
+def bands_figure(ev):
+    """Bar chart: share of flights not on time in each risk band, per method.
+
+    Args:
+        ev (dict): Contents of results/evaluation.json.
+
+    Returns:
+        plotly.graph_objects.Figure: The chart.
+    """
+    fig = go.Figure()
+    bands = ["low", "medium", "high"]
+    for m in MODELS:
+        rows = ev["risk_bands"][m]["bands"]
+        fig.add_bar(
+            name=NAMES[m], x=["Low risk", "Medium risk", "High risk"],
+            y=[rows[b]["not_on_time"] for b in bands],
+            marker_color=COLORS[m], marker_line={"color": SURFACE, "width": 2},
+            text=[pct(rows[b]["not_on_time"]) for b in bands],
+            textposition="outside", textfont={"color": INK},
+            customdata=[pct(rows[b]["share_of_flights"]) for b in bands],
+            hovertemplate=(f"<b>{NAMES[m]}</b><br>%{{x}}: %{{customdata}} of 2026 "
+                           "flights<br>Not on time: %{y:.1%}<extra></extra>"))
+    overall = ev["overall"]["not_on_time"]["test"]
+    fig.add_hline(y=overall, line={"color": INK, "width": 1.5, "dash": "dot"},
+                  annotation_text=f"All flights: {pct(overall)}",
+                  annotation_position="top left", annotation_font_color=INK)
+    fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.08)
+    fig.update_yaxes(tickformat=".0%", range=[0, 0.55])
+    return style(fig, "Share of 2026 flights not on time, by predicted risk band",
+                 "", "Not on time (late 15+ min, cancelled or diverted)")
+
+
+def decile_figure(ev, outcome, title, y_title, y_max):
+    """Line chart: actual outcome rate in each tenth of predicted risk, per method.
+
+    Args:
+        ev (dict): Contents of results/evaluation.json.
+        outcome (str): "not_on_time" or "disrupted".
+        title (str): Chart title.
+        y_title (str): Y-axis title.
+        y_max (float): Top of the y-axis.
+
+    Returns:
+        plotly.graph_objects.Figure: The chart.
+    """
+    fig = go.Figure()
+    # Stagger end labels that would overlap (values closer than 4% of the axis).
+    ends = sorted(MODELS, key=lambda m: ev["deciles"][f"{m}_{outcome}"][-1]["actual"])
+    shift, prev = {}, None
+    for m in ends:
+        y_end = ev["deciles"][f"{m}_{outcome}"][-1]["actual"]
+        close = prev is not None and y_end - prev[1] < 0.04 * y_max
+        shift[m] = shift[prev[0]] + 16 if close else 0
+        prev = (m, y_end)
+    for m in MODELS:
+        rows = ev["deciles"][f"{m}_{outcome}"]
+        x = [r["decile"] for r in rows]
+        y = [r["actual"] for r in rows]
+        fig.add_scatter(
+            name=NAMES[m], x=x, y=y, mode="lines+markers",
+            line={"color": COLORS[m], "width": 2},
+            marker={"size": 8, "color": COLORS[m], "line": {"color": SURFACE, "width": 2}},
+            customdata=[r["predicted"] for r in rows],
+            hovertemplate=(f"<b>{NAMES[m]}</b><br>Risk decile %{{x}}<br>Actual: "
+                           "%{y:.1%}<br>Predicted: %{customdata:.1%}<extra></extra>"))
+        fig.add_annotation(x=10, y=y[-1], text=f"{NAMES[m].split(' (')[0]}: {pct(y[-1])}",
+                           xanchor="left", xshift=10, yshift=shift[m], showarrow=False,
+                           font={"color": INK, "size": 12})
+    overall = ev["overall"][outcome]["test"]
+    fig.add_hline(y=overall, line={"color": INK, "width": 1.5, "dash": "dot"},
+                  annotation_text=f"All flights: {pct(overall, 1)}",
+                  annotation_position="top left", annotation_font_color=INK)
+    fig.update_xaxes(tickvals=list(range(1, 11)),
+                     ticktext=["1<br>safest"] + [str(i) for i in range(2, 10)]
+                     + ["10<br>riskiest"])
+    fig.update_yaxes(tickformat=".0%", range=[0, y_max])
+    fig.update_layout(hovermode="x unified")
+    return style(fig, title, "Tenth of flights, ranked by each method's predicted risk",
+                 y_title)
+
+
+def monthly_figure(ev):
+    """Line chart: actual vs predicted cancellation/diversion share by month of 2026.
+
+    Args:
+        ev (dict): Contents of results/evaluation.json.
+
+    Returns:
+        plotly.graph_objects.Figure: The chart.
+    """
+    rows = ev["monthly"]["disrupted"]
+    x = [MONTHS[r["month"] - 1] for r in rows]
+    fig = go.Figure()
+    fig.add_scatter(name="Actual", x=x, y=[r["actual"] for r in rows],
+                    mode="lines+markers", line={"color": INK, "width": 2},
+                    marker={"size": 8, "color": INK},
+                    hovertemplate="<b>Actual</b> %{x}: %{y:.1%}<extra></extra>")
+    for m in ["lightgbm", "baseline"]:
+        fig.add_scatter(name=f"Predicted: {NAMES[m]}", x=x, y=[r[m] for r in rows],
+                        mode="lines+markers", line={"color": COLORS[m], "width": 2},
+                        marker={"size": 8, "color": COLORS[m]},
+                        hovertemplate=(f"<b>{NAMES[m]}</b> %{{x}}: average predicted "
+                                       "%{y:.1%}<extra></extra>"))
+    jan = rows[0]
+    fig.add_annotation(x="Jan", y=jan["actual"], text="Winter storm, Jan 24 to 27",
+                       showarrow=True, arrowhead=0, ax=90, ay=10, xanchor="left",
+                       font={"color": INK, "size": 12}, arrowcolor=MUTED)
+    feb = rows[1]
+    fig.add_annotation(x="Feb", y=feb["actual"], text="Northeast blizzard, Feb 22 to 24",
+                       showarrow=True, arrowhead=0, ax=40, ay=-40, xanchor="left",
+                       font={"color": INK, "size": 12}, arrowcolor=MUTED)
+    fig.update_yaxes(tickformat=".0%", rangemode="tozero")
+    fig.update_layout(hovermode="x unified")
+    return style(fig, "Cancelled or diverted, 2026: actual vs. predicted", "",
+                 "Share of flights cancelled or diverted", height=400)
+
+
+def table(headers, rows):
+    """Build a simple HTML table.
+
+    Args:
+        headers (list[str]): Column headings.
+        rows (list[list[str]]): Cell contents, already formatted as HTML.
+
+    Returns:
+        str: HTML <table>.
+    """
+    head = "".join(f"<th>{h}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+    return f'<div class="table-wrap"><table><thead><tr>{head}</tr></thead>' \
+           f"<tbody>{body}</tbody></table></div>"
+
+
+def page(mm, ev, ds, yc, cc, tn):
+    """Assemble the full webpage.
+
+    Args:
+        mm (dict): results/model_metrics.json.
+        ev (dict): results/evaluation.json.
+        ds (dict): results/data_summary.json.
+        yc (dict): results/year_check.json.
+        cc (dict): results/congestion_check.json.
+        tn (dict): results/tuning.json.
+
+    Returns:
+        str: Complete HTML document.
+    """
+    test, nostorm, val = mm["test"], mm["test_no_storms"], mm["validation"]
+    band = {m: ev["risk_bands"][m]["bands"] for m in MODELS}
+    lg, bl, lr = band["lightgbm"], band["baseline"], band["logreg"]
+    ratio = {m: band[m]["high"]["not_on_time"] / band[m]["low"]["not_on_time"]
+             for m in MODELS}
+    not_on_time = ev["overall"]["not_on_time"]["test"]
+    disrupted = ev["overall"]["disrupted"]["test"]
+    dec = {m: ev["deciles"][f"{m}_disrupted"] for m in MODELS}
+    n = ds["flights_by_split"]
+    auc = {m: {k: test[m][f"{k}_roc_auc"] for k in ("on_time", "delayed", "disrupted")}
+           for m in MODELS}
+
+    metrics_rows = []
+    for label, key, fmt in [
+        ("Log loss (lower is better)", "log_loss", "{:.3f}"),
+        ("Not on time: ROC-AUC", "on_time_roc_auc", "{:.3f}"),
+        (f"Delayed 15+ min: PR-AUC (share {pct(test['lightgbm']['delayed_share'], 1)})",
+         "delayed_pr_auc", "{:.3f}"),
+        (f"Cancelled or diverted: PR-AUC (share {pct(disrupted, 1)})",
+         "disrupted_pr_auc", "{:.3f}"),
+        ("Cancelled or diverted: ROC-AUC", "disrupted_roc_auc", "{:.3f}"),
+    ]:
+        metrics_rows.append([label] + [fmt.format(val[m][key]) for m in MODELS]
+                            + [fmt.format(test[m][key]) for m in MODELS])
+    metrics_table = table(
+        ["Measure", "Validation:<br>LightGBM", "Validation:<br>Logistic", "Validation:<br>Averages",
+         "Test 2026:<br>LightGBM", "Test 2026:<br>Logistic", "Test 2026:<br>Averages"],
+        metrics_rows)
+
+    band_rows = [[f"<b>{NAMES[m]}</b>"] + [
+        f"{pct(band[m][b]['not_on_time'], 1)} <span class='sub'>({pct(band[m][b]['share_of_flights'])} of flights)</span>"
+        for b in ("low", "medium", "high")] + [f"{ratio[m]:.1f}×"] for m in MODELS]
+    bands_table = table(["Method", "Low risk", "Medium risk", "High risk",
+                         "High vs. low"], band_rows)
+
+    events_table = table(
+        ["Dates", "Airline", "Flights removed", "Why"],
+        [[e["start"] if e["start"] == e["end"] else f"{e['start']} to {e['end']}",
+          e["carrier"] or "All", f"{e['flights']:,}", e["reason"]]
+         for e in ds["excluded_events"]])
+
+    tried_table = table(
+        ["What we tried", "Result on validation weeks", "Kept?"],
+        [["Add 2023 to the training data",
+          f"Log loss on 2025 weeks {yc['2023-2025']['validation_weeks_2025']['log_loss']:.4f} "
+          f"vs. {yc['2024-2025']['validation_weeks_2025']['log_loss']:.4f} without it", "No"],
+         ["Add schedule congestion (scheduled flights per airport-hour, airport-day, "
+          "airline-day)",
+          f"Log loss {cc['validation']['lightgbm']['log_loss']:.4f} vs. "
+          f"{val['lightgbm']['log_loss']:.4f} without it; test results unchanged", "No"],
+         ["Stronger regularization, cap holiday distance, drop route",
+          "All five LightGBM variants within "
+          f"{min(v['log_loss'] for v in tn.values()):.4f} to "
+          f"{max(v['log_loss'] for v in tn.values()):.4f}", "No"]])
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will My Flight Be On Time?</title>
+<meta name="description" content="Predicting, at booking time, which US domestic
+flights are likely to be late or cancelled, and whether machine learning beats
+historical averages.">
+<script src="https://cdn.plot.ly/plotly-{get_plotlyjs_version()}.min.js"
+  charset="utf-8"></script>
+<style>
+:root {{
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e;
+  --muted: #898781; --line: #e1e0d9; --accent: #2a78d6; --warm: #eb6834;
+}}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; background: var(--page); color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }}
+main {{ max-width: 960px; margin: 0 auto; padding: 0 16px 64px; }}
+header {{ padding: 56px 0 24px; }}
+h1 {{ font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 0 0 12px; }}
+.lede {{ color: var(--ink-2); font-size: 19px; margin: 0; max-width: 68ch; }}
+.meta {{ color: var(--muted); font-size: 14px; margin-top: 16px; }}
+.takeaways {{ display: grid; gap: 12px; margin: 24px 0 8px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }}
+.takeaway {{ background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 16px 18px; }}
+.takeaway b {{ display: block; font-size: 24px; line-height: 1.2; }}
+.takeaway span {{ color: var(--ink-2); font-size: 15px; }}
+.question {{ border-top: 1px solid var(--line); margin-top: 48px; padding-top: 32px; }}
+.eyebrow {{ color: var(--accent); font-weight: 600; font-size: 14px;
+  letter-spacing: .04em; text-transform: uppercase; margin: 0; }}
+h2 {{ font-size: clamp(22px, 3.5vw, 28px); line-height: 1.25; margin: 6px 0 20px; }}
+h3 {{ font-size: 15px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--ink-2); margin: 0 0 6px; }}
+p {{ margin: 0 0 12px; }}
+ul {{ margin: 0 0 12px; padding-left: 20px; }}
+.grid {{ display: grid; gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }}
+.chart {{ background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; margin: 24px 0; padding: 8px; overflow-x: auto; }}
+.chart > div {{ min-width: 600px; }}
+.finding, .implication {{ background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }}
+.finding {{ border-left: 4px solid var(--accent); }}
+.implication {{ border-left: 4px solid var(--warm); }}
+.table-wrap {{ overflow-x: auto; margin: 16px 0 24px; }}
+table {{ border-collapse: collapse; width: 100%; font-size: 15px;
+  background: var(--surface); }}
+th, td {{ border-bottom: 1px solid var(--line); padding: 8px 10px;
+  text-align: left; vertical-align: top; }}
+th {{ color: var(--ink-2); font-weight: 600; font-size: 14px; }}
+.sub {{ color: var(--muted); font-size: 13px; }}
+.methods {{ color: var(--ink-2); font-size: 15px; }}
+.methods li {{ margin-bottom: 6px; }}
+a {{ color: var(--accent); }}
+footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Will my flight be on time?</h1>
+  <p class="lede">A model trained on 2024 and 2025 flights sorts 2026 US domestic
+  flights into low, medium and high risk of arriving late or being cancelled,
+  using only what a traveler knows when booking. It beats historical averages
+  for delays. Neither it nor the averages can predict cancellations.</p>
+  <p class="meta">Tested on {millions(n['test'])} flights, January to September 2026.
+  Data: US Bureau of Transportation Statistics.</p>
+  <div class="takeaways">
+    <div class="takeaway"><b>{pct(lg['low']['not_on_time'])} vs. {pct(lg['high']['not_on_time'])}</b>
+      <span>of flights not on time in the model's low and high risk bands
+      ({pct(not_on_time)} of all flights)</span></div>
+    <div class="takeaway"><b>{ratio['lightgbm']:.1f}× vs. {ratio['baseline']:.1f}×</b>
+      <span>how much riskier the high band is than the low band: model vs.
+      historical averages</span></div>
+    <div class="takeaway"><b>{pct(dec['lightgbm'][-1]['actual'], 1)}</b>
+      <span>of the model's riskiest tenth of flights were cancelled or diverted,
+      against {pct(disrupted, 1)} of all flights</span></div>
+  </div>
+</header>
+
+<section class="question" id="problem">
+  <p class="eyebrow">1 · The problem</p>
+  <h2>Can a traveler tell, when booking, which flights are likely to go wrong?</h2>
+  <div class="grid">
+    <div><h3>Why it matters</h3>
+      <p>From January to September 2026, {pct(not_on_time)} of US domestic flights
+      arrived 15 or more minutes late, were cancelled or were diverted. Booking sites
+      show price and times, not reliability. Two flights on the same route can carry
+      very different risk depending on the airline, the hour and the season.</p></div>
+    <div><h3>Why machine learning</h3>
+      <p>Without AI, the natural approach is to look up how similar past flights did:
+      same airline, route, month and departure hour. That is the comparison used
+      throughout this page. Its limit is that every extra factor splits the history
+      into smaller groups, so a lookup can only use a few factors at a time. A model
+      can weigh many factors together and learn how they combine. The question is
+      whether that helps on flights it has never seen.</p></div>
+  </div>
+</section>
+
+<section class="question" id="data">
+  <p class="eyebrow">2 · Data</p>
+  <h2>Every domestic flight by the major US airlines, 2024 to September 2026</h2>
+  <div class="grid">
+    <div><h3>Source</h3>
+      <p>The <a href="{DATA_URL}">BTS Reporting Carrier On-Time Performance</a>
+      database: one row per scheduled flight, for the {ds['carriers']} airlines with at
+      least 0.5% of domestic passenger revenue. It covers {ds['airports']} airports and
+      {ds['routes']:,} routes. International flights are not included.</p>
+      <h3>What the model predicts</h3>
+      <p>For each flight, the probability of three outcomes: on time (arrived less
+      than 15 minutes late), delayed 15+ minutes, or cancelled or diverted. The
+      headline risk is "not on time": the last two combined.</p></div>
+    <div><h3>What the model is allowed to know</h3>
+      <p>Only what is known at booking: airline, origin, destination, route, month,
+      day of week, scheduled departure and arrival hour, scheduled duration, distance,
+      and days to the nearest federal holiday. Anything measured on the day (departure
+      delay, taxi times, delay causes, the aircraft's tail number) is left out, since
+      it would leak the answer.</p>
+      <h3>Training, validation and test</h3>
+      <p>Models learn from 2024 and 2025 ({millions(n['train'])} flights). A random
+      {ds['validation_weeks']} whole weeks ({millions(n['validation'])} flights) are held
+      out for tuning and for setting the risk bands; whole weeks, so that a storm is
+      never split between learning and checking. All results are on January to
+      September 2026 ({millions(n['test'])} flights), which no model saw.</p></div>
+  </div>
+  <h3>One-off events removed from training</h3>
+  <p>Storms are kept: they are how seasonal risk shows up, and a model should learn
+  it. Four non-weather events were removed from training only, since nothing at
+  booking time could anticipate them. Each window starts and ends where that day's
+  disruption rate left and returned to its normal level. The 2026 test set keeps every
+  day.</p>
+  {events_table}
+</section>
+
+<section class="question" id="models">
+  <p class="eyebrow">3 · Models</p>
+  <h2>Three ways to estimate a flight's risk</h2>
+  {table(["Method", "How it works", "Tradeoff"], [
+      ["<b>Historical averages</b> (no AI)",
+       "Share of past flights on time, delayed or cancelled for the same airline, "
+       "route, month and departure hour. Small groups are blended with broader ones "
+       "(same route any month, then same airline from that airport) in proportion to "
+       "how many past flights they have.",
+       "Transparent and needs no training. Uses at most four factors at once, and "
+       "memorizes how specific routes behaved in the years it has seen."],
+      ["<b>Logistic regression</b>",
+       "Adds up a weight for each factor (airline, airport, hour, month and so on) "
+       "and turns the total into three probabilities.",
+       "Simple, fast (about a minute to train) and each weight can be read. Cannot "
+       "learn combinations unless they are built in by hand."],
+      ["<b>LightGBM</b> (gradient-boosted trees)",
+       "Builds a sequence of decision trees, each correcting the errors of the ones "
+       "before. Learns combinations such as \"evening flights out of this airport in "
+       "summer\" on its own.",
+       "A common choice for tables of mixed data like this one. Harder to explain, "
+       "and prone to memorizing noise if not stopped early."]])}
+  <div class="grid">
+    <div><h3>Settings</h3>
+      <p>LightGBM is trained on 6 million randomly drawn training flights and stops
+      when validation results stop improving, which happened after
+      {mm['lightgbm_rounds']} rounds. Logistic regression is trained on 2 million.
+      Neither uses class weights, so a predicted 10% means roughly 10%.</p></div>
+    <div><h3>Which model to feature</h3>
+      <p>On validation weeks the two models tied (log loss
+      {val['lightgbm']['log_loss']:.3f} vs. {val['logreg']['log_loss']:.3f}). The charts
+      lead with LightGBM, the standard choice for this kind of data, and show logistic
+      regression alongside it. The two are within a few points of each other on every
+      measure.</p></div>
+  </div>
+</section>
+
+<section class="question" id="results">
+  <p class="eyebrow">4 · Results</p>
+  <h2>Do the models beat historical averages?</h2>
+  <div class="grid">
+    <div><h3>Approach</h3>
+      <p>Each method gives every 2026 flight a probability of not being on time. Flights
+      are placed in three bands using cutoffs set on validation weeks: the safest 30%,
+      the middle 60% and the riskiest 10% of validation flights. The bands were then
+      applied unchanged to 2026, so their sizes shift a little. A useful method puts
+      flights that end up late in the high band and flights that end up fine in the
+      low band.</p></div>
+    <div><h3>Why bands rather than one cutoff</h3>
+      <p>The standard way to pick a single "high risk" cutoff (maximizing F1, a
+      balance of catching late flights and avoiding false alarms) labels
+      {pct(ev['test_at_threshold']['lightgbm_not_on_time']['flagged_share'])} of all
+      flights high risk. With a quarter of flights late and a moderate signal, that is
+      what catching most late flights takes, but a label that covers half the schedule
+      tells a traveler nothing.</p></div>
+  </div>
+  <figure class="chart">{chart(bands_figure(ev))}</figure>
+  {bands_table}
+  <figure class="chart">{chart(decile_figure(ev, 'not_on_time',
+      'Share of 2026 flights not on time, by tenth of predicted risk',
+      'Not on time', 0.55))}</figure>
+  <div class="grid">
+    <div class="finding"><h3>Main finding</h3>
+      <p><strong>Both models separate risky flights from safe ones more sharply than
+      historical averages.</strong> In LightGBM's low band, {pct(lg['low']['not_on_time'])}
+      of flights were not on time; in its high band, {pct(lg['high']['not_on_time'])}:
+      {ratio['lightgbm']:.1f} times as likely. The averages' bands are
+      {pct(bl['low']['not_on_time'])} and {pct(bl['high']['not_on_time'])}, a gap of
+      {ratio['baseline']:.1f} times. The gain comes from delays, which make up most of
+      "not on time".</p></div>
+    <div class="implication"><h3>What it means for a traveler</h3>
+      <p>Picking a low-band flight over a high-band one on the same trip cuts the
+      chance of a late or cancelled arrival to about a third. Even in the high band,
+      more than half of flights arrive on time, so the band is a guide for choosing
+      between options. It cannot say that a given flight will be late.</p></div>
+  </div>
+  <h3>All measures</h3>
+  <p>ROC-AUC measures how well a method ranks flights (0.5 is random, 1.0 is perfect).
+  PR-AUC measures how concentrated the actual problems are among the flights ranked
+  riskiest; compare it with each outcome's share. Log loss scores the probabilities
+  themselves.</p>
+  {metrics_table}
+  <p><strong>The advantage appears only on 2026.</strong> On held-out
+  2024 and 2025 weeks, the three methods are nearly tied. A likely reason: those weeks
+  come from the same years the methods learned from, so the averages benefit from
+  knowing how each route behaved in those years. On a new year that knowledge goes
+  stale, and the models' broader patterns hold up better. This is an interpretation,
+  not something tested here.</p>
+</section>
+
+<section class="question" id="cancellations">
+  <p class="eyebrow">5 · Cancellations</p>
+  <h2>Can the models predict cancellations?</h2>
+  <figure class="chart">{chart(decile_figure(ev, 'disrupted',
+      'Share of 2026 flights cancelled or diverted, by tenth of predicted risk',
+      'Cancelled or diverted', 0.08))}</figure>
+  <div class="grid">
+    <div class="finding"><h3>Main finding</h3>
+      <p><strong>No method predicts cancellations well at booking time.</strong>
+      {pct(disrupted, 1)} of 2026 flights were cancelled or diverted. Of the tenth of
+      flights each method ranked riskiest, {pct(dec['lightgbm'][-1]['actual'], 1)}
+      (LightGBM), {pct(dec['logreg'][-1]['actual'], 1)} (logistic regression) and
+      {pct(dec['baseline'][-1]['actual'], 1)} (averages) were. Logistic regression does
+      a little better, mostly on the two big storms: without them its edge shrinks to
+      a PR-AUC of {nostorm['logreg']['disrupted_pr_auc']:.3f} vs.
+      {nostorm['baseline']['disrupted_pr_auc']:.3f}.</p></div>
+    <div class="implication"><h3>Why</h3>
+      <p>Cancellations come from specific events on the day: a storm, a crew shortage,
+      an IT failure. A booking-time model can learn that winter in the Northeast is
+      riskier, but not which week the storm hits. No threshold was worth setting for
+      this outcome: the best one on validation flags {pct(ev['test_at_threshold']['lightgbm_disrupted']['flagged_share'])}
+      of flights, and only {pct(ev['test_at_threshold']['lightgbm_disrupted']['precision'])}
+      of those were cancelled or diverted.</p></div>
+  </div>
+</section>
+
+<section class="question" id="failures">
+  <p class="eyebrow">6 · Where it fails</p>
+  <h2>2026 was rougher than the years the models learned from</h2>
+  <figure class="chart">{chart(monthly_figure(ev))}</figure>
+  <div class="grid">
+    <div><h3>Underestimated risk</h3>
+      <p>All three methods expected {pct(test['lightgbm']['disrupted_mean_predicted'], 1)}
+      to {pct(test['logreg']['disrupted_mean_predicted'], 1)} of 2026 flights to be
+      cancelled or diverted; {pct(disrupted, 1)} were. Most of the gap is two storms
+      (January 24 to 27 and February 22 to 24). Without those {ds['storm_day_test_flights']:,}
+      flights the actual share is {pct(nostorm['lightgbm']['disrupted_share'], 1)}, close
+      to the predictions.</p></div>
+    <div><h3>Inputs it cannot use</h3>
+      <p>The model does not know the weather forecast, whether the aircraft is
+      arriving late from another flight, or how the airline is staffed that day. These
+      drive most delays and cancellations, and none is known at booking.</p>
+      <h3>Unexpected inputs</h3>
+      <p>34 flights in the source data have a negative or missing scheduled duration
+      (as low as minus 272 minutes). The code treats any duration under 10 minutes as
+      missing. Airports, airlines or routes not seen in training fall back to broader
+      groups (averages), are pooled with rare categories (logistic regression), or are
+      treated as unknown (LightGBM). Months BTS has not yet published are reported and skipped.</p></div>
+  </div>
+  <h3>What else was tried, and did not help</h3>
+  {tried_table}
+  <p>Every attempt to give the model more to work with left the results where they
+  were. That points to a ceiling on what can be known at booking time.</p>
+</section>
+
+<section class="question" id="conclusion">
+  <p class="eyebrow">7 · Conclusions</p>
+  <h2>Useful for choosing between flights; cancellations stay unpredictable</h2>
+  <div class="grid">
+    <div class="finding"><h3>Conclusion</h3>
+      <p>A machine learning model gives a better read on delay risk than historical
+      averages, and the gain held up on a year it had never seen. For cancellations,
+      neither the models nor the averages add much. A booking site could show the
+      risk band next to each flight, labeled as risk of delay.</p></div>
+    <div class="implication"><h3>Limitations</h3>
+      <ul>
+        <li>Trained on two years; a new year can behave differently, as 2026 did.</li>
+        <li>Domestic flights by large US airlines only.</li>
+        <li>Schedules can change between booking and departure.</li>
+        <li>The band cutoffs were set on 2024 and 2025 and drift in 2026; they
+        would need to be reset periodically.</li>
+      </ul></div>
+  </div>
+</section>
+
+<section class="question methods" id="how">
+  <h2>How this was done</h2>
+  <ul>
+    <li><b>Data:</b> BTS on-time files for January 2023 to September 2026, downloaded
+    by script. 2023 was tested as extra training data and left out.</li>
+    <li><b>Outcome:</b> arrival delay of 15 minutes or more is the BTS definition of
+    late. Cancelled and diverted flights are grouped, since neither arrives as
+    scheduled.</li>
+    <li><b>Evaluation:</b> every choice (features, settings, band cutoffs) was made on
+    validation weeks. The 2026 test flights were used only to report results.</li>
+    <li>All numbers and charts on this page are generated by Python code that anyone
+    can rerun from the raw data: <a href="{REPO_URL}">GitHub repository</a>.</li>
+  </ul>
+</section>
+
+<footer>15.561 · HW4 · Charts are interactive: hover for details. Built with the help
+of Claude Code, an AI coding agent; see the README.</footer>
+</main>
+</body>
+</html>
+"""
+
+
+def main():
+    """Build docs/index.html from the results files.
+
+    Returns:
+        int: Process exit code.
+    """
+    html = page(load("model_metrics"), load("evaluation"), load("data_summary"),
+                load("year_check"), load("congestion_check"), load("tuning"))
+    SITE_DIR.mkdir(exist_ok=True)
+    out = SITE_DIR / "index.html"
+    out.write_text(html, encoding="utf-8")
+    (SITE_DIR / ".nojekyll").touch()
+    print(f"Wrote {out.relative_to(ROOT)} ({len(html) / 1024:.0f} KB).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

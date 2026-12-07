@@ -12,6 +12,7 @@ Outputs:
     results/model_metrics.json          metrics for every model and data slice
     results/year_check.json             does adding 2023 help? (validation only)
     data/processed/predictions.parquet  probabilities for validation and test flights
+    data/processed/logreg.joblib        fitted logistic regression (for src/export_model.py)
 """
 
 import argparse
@@ -19,6 +20,7 @@ import json
 import sys
 import time
 
+import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
@@ -219,6 +221,7 @@ def main():
     start = time.time()
     lr_train = sample(train_pool, LOGREG_SAMPLE, seed=SEED + 2)
     logreg = build_logreg().fit(as_logreg_input(lr_train), lr_train["target"])
+    joblib.dump(logreg, DATA_DIR / "logreg.joblib")
     print(f"  {time.time() - start:.0f}s")
 
     models = {

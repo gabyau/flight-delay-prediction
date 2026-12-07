@@ -33,32 +33,53 @@ if USE_CONGESTION:
     NUMERIC = NUMERIC + CONGESTION
 FEATURES = CATEGORICAL + NUMERIC
 
-# US federal holidays (observed dates). Holiday travel peaks are captured
-# through each flight's distance in days to the nearest one.
-HOLIDAYS = pd.to_datetime([
-    "2023-01-01", "2023-01-16", "2023-02-20", "2023-05-29", "2023-06-19",
-    "2023-07-04", "2023-09-04", "2023-10-09", "2023-11-10", "2023-11-23",
-    "2023-12-25",
-    "2024-01-01", "2024-01-15", "2024-02-19", "2024-05-27", "2024-06-19",
-    "2024-07-04", "2024-09-02", "2024-10-14", "2024-11-11", "2024-11-28",
-    "2024-12-25",
-    "2025-01-01", "2025-01-20", "2025-02-17", "2025-05-26", "2025-06-19",
-    "2025-07-04", "2025-09-01", "2025-10-13", "2025-11-11", "2025-11-27",
-    "2025-12-25",
-    "2026-01-01", "2026-01-19", "2026-02-16", "2026-05-25", "2026-06-19",
-    "2026-07-03", "2026-09-07", "2026-10-12", "2026-11-11", "2026-11-26",
-    "2026-12-25",
-])
+def nth_weekday(year, month, weekday, n):
+    """Find the nth given weekday of a month (n = -1 for the last one).
+
+    year: four-digit year.
+    month: month number, 1 to 12.
+    weekday: 0 = Monday ... 6 = Sunday.
+    n: which occurrence, 1 for the first, -1 for the last.
+    Returns: pandas Timestamp.
+    """
+    if n > 0:
+        first = pd.Timestamp(year=year, month=month, day=1)
+        return first + pd.Timedelta(days=(weekday - first.dayofweek) % 7 + 7 * (n - 1))
+    last = pd.Timestamp(year=year, month=month, day=1) + pd.offsets.MonthEnd(0)
+    return last - pd.Timedelta(days=(last.dayofweek - weekday) % 7)
+
+
+def federal_holidays(year):
+    """List the US federal holidays of a year, on their calendar dates.
+
+    Fixed-date holidays use the actual date, not the weekday they are observed
+    on, since that is when people travel around them. The same rules are
+    implemented in docs/predict.js for the webpage tool.
+
+    year: four-digit year.
+    Returns: list of pandas Timestamps.
+    """
+    fixed = [(1, 1), (6, 19), (7, 4), (11, 11), (12, 25)]
+    days = [pd.Timestamp(year=year, month=m, day=d) for m, d in fixed]
+    days += [nth_weekday(year, 1, 0, 3),    # Martin Luther King Jr. Day
+             nth_weekday(year, 2, 0, 3),    # Presidents' Day
+             nth_weekday(year, 5, 0, -1),   # Memorial Day
+             nth_weekday(year, 9, 0, 1),    # Labor Day
+             nth_weekday(year, 10, 0, 2),   # Columbus Day
+             nth_weekday(year, 11, 3, 4)]   # Thanksgiving
+    return sorted(days)
 
 
 def days_to_nearest_holiday(dates):
-    """Count days between each date and the closest holiday.
+    """Count days between each date and the closest federal holiday.
 
     dates: Series of datetimes.
     Returns: integer Series of absolute day distances, capped at 30.
     """
+    years = range(int(dates.dt.year.min()) - 1, int(dates.dt.year.max()) + 2)
+    h = np.array(sorted(d for y in years for d in federal_holidays(y)),
+                 dtype="datetime64[D]")
     d = dates.values.astype("datetime64[D]")
-    h = HOLIDAYS.values.astype("datetime64[D]")
     idx = np.searchsorted(h, d)
     before = h[np.clip(idx - 1, 0, len(h) - 1)]
     after = h[np.clip(idx, 0, len(h) - 1)]
@@ -113,9 +134,11 @@ def concat_months(files, columns):
     return pd.DataFrame(out)
 
 
-def load_dataset():
+def load_dataset(keep_clock=False):
     """Load all months, build target, features and split labels.
 
+    keep_clock: if True, also keep scheduled departure and arrival clock times
+        as minutes after midnight (dep_minutes, arr_minutes), for the webpage tool.
     Returns: DataFrame with FEATURES, target (0/1/2), split and storm_day columns.
         Rows without a usable label or outside every split are removed.
     """
@@ -164,4 +187,9 @@ def load_dataset():
     df["CRSElapsedTime"] = df["CRSElapsedTime"].astype("float32")
 
     keep = FEATURES + ["FlightDate", "Year", "target", "split", "storm_day"]
+    if keep_clock:
+        for col, src in [("dep_minutes", "CRSDepTime"), ("arr_minutes", "CRSArrTime")]:
+            hhmm = pd.to_numeric(df[src], errors="coerce").fillna(0).astype("int32")
+            df[col] = ((hhmm // 100) * 60 + hhmm % 100) % 1440
+        keep += ["dep_minutes", "arr_minutes"]
     return df[keep]

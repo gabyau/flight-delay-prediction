@@ -8,6 +8,7 @@ pipeline and this script regenerates the page.
 """
 
 import json
+import math
 import sys
 
 import pandas as pd
@@ -26,10 +27,15 @@ CHART_CONFIG = {"displayModeBar": False, "responsive": True}
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, AXIS, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
 # Categorical slots 1-3 of the validated reference palette (colorblind-checked).
-COLORS = {"lightgbm": "#257de0", "logreg": "#f47230", "baseline": "#00b894"}
+# The featured model (logistic regression) gets slot 1.
+COLORS = {"logreg": "#257de0", "lightgbm": "#f47230", "baseline": "#00b894"}
 NAMES = {"lightgbm": "LightGBM", "logreg": "Logistic regression",
          "baseline": "Historical averages (no AI)"}
-MODELS = ["lightgbm", "logreg", "baseline"]
+MODELS = ["logreg", "lightgbm", "baseline"]
+# Flights pre-filled in the tool, so a visitor sees it working before typing.
+TOOL_EXAMPLES = [{"origin": "BOS", "dest": "ORD", "airline": "UA", "time": "06:00"},
+                 {"origin": "BOS", "dest": "ORD", "airline": "UA", "time": "18:00"},
+                 {"origin": "BOS", "dest": "ORD", "airline": "AA", "time": "20:00"}]
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"]
 
 
@@ -215,7 +221,7 @@ def monthly_figure(ev):
                     mode="lines+markers", line={"color": INK, "width": 2},
                     marker={"size": 8, "color": INK},
                     hovertemplate="<b>Actual</b> %{x}: %{y:.1%}<extra></extra>")
-    for m in ["lightgbm", "baseline"]:
+    for m in ["logreg", "baseline"]:
         fig.add_scatter(name=f"Predicted: {NAMES[m]}", x=x, y=[r[m] for r in rows],
                         mode="lines+markers", line={"color": COLORS[m], "width": 2},
                         marker={"size": 8, "color": COLORS[m]},
@@ -269,7 +275,7 @@ def table(headers, rows):
            f"<tbody>{body}</tbody></table></div>"
 
 
-def page(mm, ev, ds, yc, cc, tn):
+def page(mm, ev, ds, yc, cc, tn, jc):
     """Assemble the full webpage.
 
     Args:
@@ -279,13 +285,16 @@ def page(mm, ev, ds, yc, cc, tn):
         yc (dict): results/year_check.json.
         cc (dict): results/congestion_check.json.
         tn (dict): results/tuning.json.
+        jc (dict): results/js_check.json (browser vs. Python predictions).
 
     Returns:
         str: Complete HTML document.
     """
+    tool_stats = json.dumps({b: ev["risk_bands"]["logreg"]["bands"][b]
+                             for b in ("low", "medium", "high")})
     test, nostorm, val = mm["test"], mm["test_no_storms"], mm["validation"]
     band = {m: ev["risk_bands"][m]["bands"] for m in MODELS}
-    lg, bl, lr = band["lightgbm"], band["baseline"], band["logreg"]
+    lr, bl = band["logreg"], band["baseline"]
     ratio = {m: band[m]["high"]["not_on_time"] / band[m]["low"]["not_on_time"]
              for m in MODELS}
     not_on_time = ev["overall"]["not_on_time"]["test"]
@@ -299,7 +308,7 @@ def page(mm, ev, ds, yc, cc, tn):
     for label, key, fmt in [
         ("Log loss (lower is better)", "log_loss", "{:.3f}"),
         ("Not on time: ROC-AUC", "on_time_roc_auc", "{:.3f}"),
-        (f"Delayed 15+ min: PR-AUC (share {pct(test['lightgbm']['delayed_share'], 1)})",
+        (f"Delayed 15+ min: PR-AUC (share {pct(test['logreg']['delayed_share'], 1)})",
          "delayed_pr_auc", "{:.3f}"),
         (f"Cancelled or diverted: PR-AUC (share {pct(disrupted, 1)})",
          "disrupted_pr_auc", "{:.3f}"),
@@ -308,8 +317,8 @@ def page(mm, ev, ds, yc, cc, tn):
         metrics_rows.append([label] + [fmt.format(val[m][key]) for m in MODELS]
                             + [fmt.format(test[m][key]) for m in MODELS])
     metrics_table = table(
-        ["Measure", "Validation:<br>LightGBM", "Validation:<br>Logistic", "Validation:<br>Averages",
-         "Test 2026:<br>LightGBM", "Test 2026:<br>Logistic", "Test 2026:<br>Averages"],
+        ["Measure", "Validation:<br>Logistic", "Validation:<br>LightGBM", "Validation:<br>Averages",
+         "Test 2026:<br>Logistic", "Test 2026:<br>LightGBM", "Test 2026:<br>Averages"],
         metrics_rows)
 
     band_rows = [[f"<b>{NAMES[m]}</b>"] + [
@@ -331,7 +340,7 @@ def page(mm, ev, ds, yc, cc, tn):
           f"vs. {yc['2024-2025']['validation_weeks_2025']['log_loss']:.4f} without it", "No"],
          ["Add schedule congestion (scheduled flights per airport-hour, airport-day, "
           "airline-day)",
-          f"Log loss {cc['validation']['lightgbm']['log_loss']:.4f} vs. "
+          f"LightGBM log loss {cc['validation']['lightgbm']['log_loss']:.4f} vs. "
           f"{val['lightgbm']['log_loss']:.4f} without it; test results unchanged", "No"],
          ["Stronger regularization, cap holiday distance, drop route",
           "All five LightGBM variants within "
@@ -386,6 +395,7 @@ ul {{ margin: 0 0 12px; padding-left: 20px; }}
   border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }}
 .finding {{ border-left: 4px solid var(--accent); }}
 .implication {{ border-left: 4px solid var(--warm); }}
+.grid + h3 {{ margin-top: 28px; }}
 .table-wrap {{ overflow-x: auto; margin: 16px 0 24px; }}
 table {{ border-collapse: collapse; width: 100%; font-size: 15px;
   background: var(--surface); }}
@@ -397,6 +407,41 @@ th {{ color: var(--ink-2); font-weight: 600; font-size: 14px; }}
 .methods li {{ margin-bottom: 6px; }}
 a {{ color: var(--accent); }}
 footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
+.tool-row {{ display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 10px; }}
+.tool-label {{ font-weight: 600; font-size: 14px; width: 100%; color: var(--ink-2); }}
+.tool-row label {{ display: flex; flex-direction: column; font-size: 13px;
+  color: var(--ink-2); gap: 4px; }}
+.tool-row input, .tool-row select {{ font: inherit; font-size: 15px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }}
+.tool-row input[name=origin], .tool-row input[name=dest] {{ width: 6.5em;
+  text-transform: uppercase; }}
+.tool-row select {{ max-width: 22em; }}
+.tool-remove {{ margin-left: auto; border: none; background: none; font-size: 22px;
+  color: var(--muted); cursor: pointer; }}
+.tool-actions {{ display: flex; gap: 10px; margin: 6px 0 18px; }}
+.tool-actions button {{ font: inherit; font-size: 15px; padding: 8px 16px;
+  border-radius: 6px; border: 1px solid var(--line); background: var(--surface);
+  cursor: pointer; }}
+.tool-actions .tool-primary {{ background: var(--accent); color: #fff; border-color: var(--accent); }}
+.tool-actions button:disabled {{ opacity: .5; cursor: default; }}
+#tool-results {{ display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 12px; }}
+.tool-card {{ background: var(--surface); border: 1px solid var(--line);
+  border-left: 6px solid var(--muted); border-radius: 10px; padding: 14px 16px;
+  font-size: 15px; }}
+.tool-card.band-low {{ border-left-color: #00b894; }}
+.tool-card.band-medium {{ border-left-color: #e8a317; }}
+.tool-card.band-high {{ border-left-color: #d63b2f; }}
+.tool-card.tool-error {{ border-left-color: var(--muted); color: var(--ink-2); }}
+.tool-card-head {{ color: var(--ink-2); font-size: 14px; }}
+.tool-band {{ font-size: 22px; font-weight: 700; margin: 6px 0 2px; }}
+.tool-prob b {{ font-size: 20px; }}
+.tool-split, .tool-context {{ color: var(--ink-2); font-size: 14px; margin-top: 4px; }}
+.tool-pill {{ display: inline-block; background: var(--accent); color: #fff;
+  border-radius: 999px; font-size: 12px; padding: 1px 8px; margin-left: 4px; }}
+.tool-note {{ grid-column: 1 / -1; color: var(--ink-2); font-size: 14px; margin: 0; }}
 </style>
 </head>
 <body>
@@ -410,17 +455,40 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   <p class="meta">Tested on {millions(n['test'])} flights, January to September 2026.
   Data: US Bureau of Transportation Statistics.</p>
   <div class="takeaways">
-    <div class="takeaway"><b>{pct(lg['low']['not_on_time'])} vs. {pct(lg['high']['not_on_time'])}</b>
+    <div class="takeaway"><b>{pct(lr['low']['not_on_time'])} vs. {pct(lr['high']['not_on_time'])}</b>
       <span>of flights not on time in the model's low and high risk bands
       ({pct(not_on_time)} of all flights)</span></div>
-    <div class="takeaway"><b>{ratio['lightgbm']:.1f}× vs. {ratio['baseline']:.1f}×</b>
+    <div class="takeaway"><b>{ratio['logreg']:.1f}× vs. {ratio['baseline']:.1f}×</b>
       <span>how much riskier the high band is than the low band: model vs.
       historical averages</span></div>
-    <div class="takeaway"><b>{pct(dec['lightgbm'][-1]['actual'], 1)}</b>
+    <div class="takeaway"><b>{pct(dec['logreg'][-1]['actual'], 1)}</b>
       <span>of the model's riskiest tenth of flights were cancelled or diverted,
       against {pct(disrupted, 1)} of all flights</span></div>
   </div>
 </header>
+
+<section class="question tool" id="tool" data-examples='{json.dumps(TOOL_EXAMPLES)}'>
+  <p class="eyebrow">Try it</p>
+  <h2>Compare your flight options</h2>
+  <p>Enter up to four nonstop US domestic flights you are choosing between. The model
+  estimates each one's chance of arriving 15+ minutes late, being cancelled or being
+  diverted, and places it in a risk band. It runs in your browser; nothing you enter is
+  sent anywhere.</p>
+  <datalist id="tool-airports"></datalist>
+  <div id="tool-rows"></div>
+  <div class="tool-actions">
+    <button type="button" id="tool-run" class="tool-primary">Show risk</button>
+    <button type="button" id="tool-add">Add another option</button>
+  </div>
+  <div id="tool-results" aria-live="polite"><p class="sub">Loading the model…</p></div>
+  <p class="sub">Risk bands: low is the safest 30% of flights, high the riskiest 10%.
+  Cutoffs were set on 2024 and 2025 validation weeks. Airlines and routes offered are
+  those flown in the last 12 months of data (October 2025 to September 2026).
+  The browser version gives the same probabilities as the Python model on
+  {jc['flights_checked']:,} test flights, to {int(-math.log10(jc['max_probability_difference']))}
+  decimal places.</p>
+  <script id="band-stats" type="application/json">{tool_stats}</script>
+</section>
 
 <section class="question" id="problem">
   <p class="eyebrow">1 · The problem</p>
@@ -505,11 +573,14 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       {mm['lightgbm_rounds']} rounds. Logistic regression is trained on 2 million.
       Neither uses class weights, so a predicted 10% means roughly 10%.</p></div>
     <div><h3>Which model to feature</h3>
-      <p>On validation weeks the two models tied (log loss
-      {val['lightgbm']['log_loss']:.3f} vs. {val['logreg']['log_loss']:.3f}). The charts
-      lead with LightGBM, a common choice for this kind of data, and show logistic
-      regression alongside it. The two are within a few points of each other on every
-      measure.</p></div>
+      <p>The two models tied on validation weeks (log loss
+      {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}
+      for LightGBM). On 2026 neither is ahead across the board: LightGBM ranks delays
+      slightly better, logistic regression cancellations. LightGBM stopped
+      improving after {mm['lightgbm_rounds']} rounds, a sign that the combinations it can
+      learn add little here. Logistic regression is featured: it is as accurate, each
+      weight can be read, and it is small enough to run in the tool above.
+      LightGBM is shown alongside it for comparison.</p></div>
   </div>
 </section>
 
@@ -527,7 +598,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     <div><h3>Why bands rather than one cutoff</h3>
       <p>The standard way to pick a single "high risk" cutoff (maximizing F1, a
       balance of catching late flights and avoiding false alarms) labels
-      {pct(ev['test_at_threshold']['lightgbm_not_on_time']['flagged_share'])} of all
+      {pct(ev['test_at_threshold']['logreg_not_on_time']['flagged_share'])} of all
       flights high risk. With a quarter of flights late and a moderate signal, that is
       what catching most late flights takes, but a label that covers half the schedule
       tells a traveler nothing.</p></div>
@@ -540,9 +611,11 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   <div class="grid">
     <div class="finding"><h3>Main finding</h3>
       <p><strong>Both models separate risky flights from safe ones more sharply than
-      historical averages.</strong> In LightGBM's low band, {pct(lg['low']['not_on_time'])}
-      of flights were not on time; in its high band, {pct(lg['high']['not_on_time'])}:
-      {ratio['lightgbm']:.1f} times as likely. The averages' bands are
+      historical averages.</strong> In logistic regression's low band,
+      {pct(lr['low']['not_on_time'])} of flights were not on time; in its high band,
+      {pct(lr['high']['not_on_time'])}: {ratio['logreg']:.1f} times as likely. LightGBM's
+      bands are {pct(band['lightgbm']['low']['not_on_time'])} and
+      {pct(band['lightgbm']['high']['not_on_time'])}. The averages' bands are
       {pct(bl['low']['not_on_time'])} and {pct(bl['high']['not_on_time'])}, a gap of
       {ratio['baseline']:.1f} times. The gain comes from delays, which make up most of
       "not on time".</p></div>
@@ -576,8 +649,8 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     <div class="finding"><h3>Main finding</h3>
       <p><strong>No method predicts cancellations well at booking time.</strong>
       {pct(disrupted, 1)} of 2026 flights were cancelled or diverted. Of the tenth of
-      flights each method ranked riskiest, {pct(dec['lightgbm'][-1]['actual'], 1)}
-      (LightGBM), {pct(dec['logreg'][-1]['actual'], 1)} (logistic regression) and
+      flights each method ranked riskiest, {pct(dec['logreg'][-1]['actual'], 1)}
+      (logistic regression), {pct(dec['lightgbm'][-1]['actual'], 1)} (LightGBM) and
       {pct(dec['baseline'][-1]['actual'], 1)} (averages) were. Logistic regression does
       a little better, mostly on the two big storms: without them its edge shrinks to
       a PR-AUC of {nostorm['logreg']['disrupted_pr_auc']:.3f} vs.
@@ -586,8 +659,8 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       <p>Cancellations come from specific events on the day: a storm, a crew shortage,
       an IT failure. A booking-time model can learn that winter in the Northeast is
       riskier, but not which week the storm hits. No threshold was worth setting for
-      this outcome: the best one on validation flags {pct(ev['test_at_threshold']['lightgbm_disrupted']['flagged_share'])}
-      of flights, and only {pct(ev['test_at_threshold']['lightgbm_disrupted']['precision'])}
+      this outcome: the best one on validation flags {pct(ev['test_at_threshold']['logreg_disrupted']['flagged_share'])}
+      of flights, and only {pct(ev['test_at_threshold']['logreg_disrupted']['precision'])}
       of those were cancelled or diverted.</p></div>
   </div>
 </section>
@@ -598,11 +671,11 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   <figure class="chart">{chart(monthly_figure(ev))}</figure>
   <div class="grid">
     <div><h3>Underestimated risk</h3>
-      <p>All three methods expected {pct(test['lightgbm']['disrupted_mean_predicted'], 1)}
-      to {pct(test['logreg']['disrupted_mean_predicted'], 1)} of 2026 flights to be
+      <p>All three methods expected {pct(min(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)}
+      to {pct(max(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)} of 2026 flights to be
       cancelled or diverted; {pct(disrupted, 1)} were. Most of the gap is two storms
       (January 24 to 27 and February 22 to 24). Without those {ds['storm_day_test_flights']:,}
-      flights the actual share is {pct(nostorm['lightgbm']['disrupted_share'], 1)}, close
+      flights the actual share is {pct(nostorm['logreg']['disrupted_share'], 1)}, close
       to the predictions.</p></div>
     <div><h3>Inputs it cannot use</h3>
       <p>The model does not know the weather forecast, whether the aircraft is
@@ -659,6 +732,8 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
 <footer>15.561 · HW4 · Charts are interactive: hover for details. Built with the help
 of Claude Code, an AI coding agent; see the README.</footer>
 </main>
+<script src="predict.js"></script>
+<script src="tool.js"></script>
 </body>
 </html>
 """
@@ -671,7 +746,8 @@ def main():
         int: Process exit code.
     """
     html = page(load("model_metrics"), load("evaluation"), load("data_summary"),
-                load("year_check"), load("congestion_check"), load("tuning"))
+                load("year_check"), load("congestion_check"), load("tuning"),
+                load("js_check"))
     SITE_DIR.mkdir(exist_ok=True)
     out = SITE_DIR / "index.html"
     out.write_text(html, encoding="utf-8")

@@ -10,6 +10,7 @@ pipeline and this script regenerates the page.
 import json
 import sys
 
+import pandas as pd
 import plotly.graph_objects as go
 from plotly.offline import get_plotlyjs_version
 
@@ -234,6 +235,24 @@ def monthly_figure(ev):
                  "Share of flights cancelled or diverted", height=400)
 
 
+def date_range(start, end):
+    """Format a date window for reading, e.g. "Nov 7 to 15, 2025".
+
+    Args:
+        start (str): First day, "YYYY-MM-DD".
+        end (str): Last day, "YYYY-MM-DD".
+
+    Returns:
+        str: Readable date range.
+    """
+    a, b = pd.Timestamp(start), pd.Timestamp(end)
+    if a == b:
+        return f"{a:%b} {a.day}, {a.year}"
+    if a.month == b.month:
+        return f"{a:%b} {a.day} to {b.day}, {a.year}"
+    return f"{a:%b} {a.day} to {b:%b} {b.day}, {a.year}"
+
+
 def table(headers, rows):
     """Build a simple HTML table.
 
@@ -301,7 +320,7 @@ def page(mm, ev, ds, yc, cc, tn):
 
     events_table = table(
         ["Dates", "Airline", "Flights removed", "Why"],
-        [[e["start"] if e["start"] == e["end"] else f"{e['start']} to {e['end']}",
+        [[date_range(e["start"], e["end"]),
           e["carrier"] or "All", f"{e['flights']:,}", e["reason"]]
          for e in ds["excluded_events"]])
 
@@ -450,7 +469,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   </div>
   <h3>One-off events removed from training</h3>
   <p>Storms are kept: they are how seasonal risk shows up, and a model should learn
-  it. Four non-weather events were removed from training only, since nothing at
+  it. Three non-weather events were removed from training only, since nothing at
   booking time could anticipate them. Each window starts and ends where that day's
   disruption rate left and returned to its normal level. The 2026 test set keeps every
   day.</p>
@@ -488,7 +507,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     <div><h3>Which model to feature</h3>
       <p>On validation weeks the two models tied (log loss
       {val['lightgbm']['log_loss']:.3f} vs. {val['logreg']['log_loss']:.3f}). The charts
-      lead with LightGBM, the standard choice for this kind of data, and show logistic
+      lead with LightGBM, a common choice for this kind of data, and show logistic
       regression alongside it. The two are within a few points of each other on every
       measure.</p></div>
   </div>

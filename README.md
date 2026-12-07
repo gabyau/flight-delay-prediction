@@ -5,7 +5,7 @@ MIT 15.561 (Digital Revolution), Fall 2026, Homework 4.
 Predicts, at booking time, the probability that a domestic US flight will be
 on time, delayed 15+ minutes, or cancelled/diverted.
 
-> Status: models trained and evaluated. Webpage not built yet.
+> Status: pipeline and webpage complete (draft wording).
 
 ## Design decisions
 
@@ -42,7 +42,7 @@ src/        Python code (download, features, models, evaluation)
 data/raw/   Downloaded BTS files (not committed)
 data/processed/  Cleaned data (not committed)
 results/    Metrics and figures used on the webpage
-docs/       Webpage (GitHub Pages)
+docs/       Webpage (GitHub Pages), built by src/build_site.py
 ```
 
 ## How to reproduce
@@ -57,9 +57,11 @@ python src/baseline.py           # non-AI baseline -> results/baseline_metrics.j
 python src/models.py             # year check + LightGBM + logistic regression -> results/model_metrics.json (about 10 minutes)
 python src/tune.py               # LightGBM variants on validation weeks -> results/tuning.json
 python src/evaluate.py           # risk bands, thresholds, deciles, monthly -> results/evaluation.json
+python src/data_summary.py       # flight counts per split and excluded event -> results/data_summary.json
+python src/build_site.py         # webpage -> docs/index.html
 ```
 
-Later steps (features, models, evaluation, figures) will be added here as they are built.
+Every number and chart on the webpage is read from `results/*.json`, so rerunning these steps in order regenerates the page. Model training samples rows with a fixed seed (15561), so results reproduce exactly.
 
 ## AI use
 

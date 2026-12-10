@@ -9,7 +9,7 @@ The webpage opens with a tool: enter up to four flight options (airline, airport
 date, departure time) and see each one's risk. The model runs in the visitor's
 browser (`docs/predict.js` with weights in `docs/model.json`); nothing is sent to a server.
 
-> Status: pipeline, webpage and tool complete (draft wording).
+> Live site: https://gabyau.github.io/flight-delay-prediction/
 
 ## Design decisions
 

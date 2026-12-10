@@ -581,7 +581,9 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       <p>LightGBM is trained on 6 million randomly drawn training flights and stops
       when validation results stop improving, which happened after
       {mm['lightgbm_rounds']} rounds. Logistic regression is trained on 2 million.
-      Neither uses class weights, so a predicted 10% means roughly 10%.</p></div>
+      Neither model was set to give rare outcomes extra weight, so its percentages
+      match how often things happen: of flights given a 10% chance of a problem, about
+      10% have one.</p></div>
     <div><h3>Which model to feature</h3>
       <p>The two models tied on validation weeks (log loss
       {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}

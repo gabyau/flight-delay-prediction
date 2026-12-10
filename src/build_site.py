@@ -36,6 +36,8 @@ MODELS = ["logreg", "lightgbm", "baseline"]
 TOOL_EXAMPLES = [{"origin": "BOS", "dest": "ORD", "airline": "UA", "time": "06:00"},
                  {"origin": "BOS", "dest": "ORD", "airline": "UA", "time": "18:00"},
                  {"origin": "BOS", "dest": "ORD", "airline": "AA", "time": "20:00"}]
+# Risk band colors, the same as the flight tool's cards.
+BAND_COLORS = {"low": "#00b894", "medium": "#e8a317", "high": "#d63b2f"}
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"]
 
 
@@ -125,7 +127,9 @@ def chart(fig):
 
 
 def bands_figure(ev):
-    """Bar chart: share of flights not on time in each risk band, per method.
+    """Bar chart: how 2026 flights with each risk label actually turned out.
+
+    Uses the featured model (logistic regression), whose labels the flight tool shows.
 
     Args:
         ev (dict): Contents of results/evaluation.json.
@@ -133,27 +137,27 @@ def bands_figure(ev):
     Returns:
         plotly.graph_objects.Figure: The chart.
     """
-    fig = go.Figure()
+    rows = ev["risk_bands"]["logreg"]["bands"]
     bands = ["low", "medium", "high"]
-    for m in MODELS:
-        rows = ev["risk_bands"][m]["bands"]
-        fig.add_bar(
-            name=NAMES[m], x=["Low risk", "Medium risk", "High risk"],
-            y=[rows[b]["not_on_time"] for b in bands],
-            marker_color=COLORS[m], marker_line={"color": SURFACE, "width": 2},
-            text=[pct(rows[b]["not_on_time"]) for b in bands],
-            textposition="outside", textfont={"color": INK},
-            customdata=[pct(rows[b]["share_of_flights"]) for b in bands],
-            hovertemplate=(f"<b>{NAMES[m]}</b><br>%{{x}}: %{{customdata}} of 2026 "
-                           "flights<br>Not on time: %{y:.1%}<extra></extra>"))
+    fig = go.Figure()
+    fig.add_bar(
+        x=[f"{b.capitalize()} risk<br><span style='font-size:12px'>"
+           f"{pct(rows[b]['share_of_flights'])} of 2026 flights</span>" for b in bands],
+        y=[rows[b]["not_on_time"] for b in bands],
+        marker_color=[BAND_COLORS[b] for b in bands],
+        text=[pct(rows[b]["not_on_time"]) for b in bands],
+        textposition="outside", textfont={"color": INK, "size": 15},
+        hovertemplate="%{x}<br>Actually not on time: %{y:.1%}<extra></extra>",
+        showlegend=False)
     overall = ev["overall"]["not_on_time"]["test"]
     fig.add_hline(y=overall, line={"color": INK, "width": 1.5, "dash": "dot"},
-                  annotation_text=f"All flights: {pct(overall)}",
+                  annotation_text=f"All 2026 flights: {pct(overall)}",
                   annotation_position="top left", annotation_font_color=INK)
-    fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.08)
+    fig.update_layout(bargap=0.45, margin={"r": 40})
     fig.update_yaxes(tickformat=".0%", range=[0, 0.55])
-    return style(fig, "Share of 2026 flights not on time, by predicted risk band",
-                 "", "Not on time (late 15+ min, cancelled or diverted)")
+    return style(fig, "How flights with each risk label actually turned out in 2026",
+                 "Risk label given by the model before the flight",
+                 "Actually late 15+ min, cancelled or diverted", height=420)
 
 
 def decile_figure(ev, outcome, title, y_title, y_max):
@@ -201,8 +205,8 @@ def decile_figure(ev, outcome, title, y_title, y_max):
                      + ["10<br>riskiest"])
     fig.update_yaxes(tickformat=".0%", range=[0, y_max])
     fig.update_layout(hovermode="x unified")
-    return style(fig, title, "Tenth of flights, ranked by each method's predicted risk",
-                 y_title)
+    return style(fig, title, "Each method's 2026 flights, sorted from safest to riskiest "
+                 "and split into ten equal groups", y_title)
 
 
 def monthly_figure(ev):
@@ -295,8 +299,6 @@ def page(mm, ev, ds, yc, cc, tn, jc):
     test, nostorm, val = mm["test"], mm["test_no_storms"], mm["validation"]
     band = {m: ev["risk_bands"][m]["bands"] for m in MODELS}
     lr, bl = band["logreg"], band["baseline"]
-    ratio = {m: band[m]["high"]["not_on_time"] / band[m]["low"]["not_on_time"]
-             for m in MODELS}
     not_on_time = ev["overall"]["not_on_time"]["test"]
     disrupted = ev["overall"]["disrupted"]["test"]
     dec = {m: ev["deciles"][f"{m}_disrupted"] for m in MODELS}
@@ -320,12 +322,6 @@ def page(mm, ev, ds, yc, cc, tn, jc):
         ["Measure", "Validation:<br>Logistic", "Validation:<br>LightGBM", "Validation:<br>Averages",
          "Test 2026:<br>Logistic", "Test 2026:<br>LightGBM", "Test 2026:<br>Averages"],
         metrics_rows)
-
-    band_rows = [[f"<b>{NAMES[m]}</b>"] + [
-        f"{pct(band[m][b]['not_on_time'], 1)} <span class='sub'>({pct(band[m][b]['share_of_flights'])} of flights)</span>"
-        for b in ("low", "medium", "high")] + [f"{ratio[m]:.1f}×"] for m in MODELS]
-    bands_table = table(["Method", "Low risk", "Medium risk", "High risk",
-                         "High vs. low"], band_rows)
 
     events_table = table(
         ["Dates", "Airline", "Flights removed", "Why"],
@@ -396,6 +392,7 @@ ul {{ margin: 0 0 12px; padding-left: 20px; }}
   border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }}
 .finding {{ border-left: 4px solid var(--accent); }}
 .implication {{ border-left: 4px solid var(--warm); }}
+section > .finding, section > .implication {{ margin-bottom: 20px; }}
 .grid + h3 {{ margin-top: 28px; }}
 .stack h3 {{ margin-top: 24px; }}
 .stack > div:first-child > h3:first-child {{ margin-top: 0; }}
@@ -591,44 +588,47 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
 <section class="question" id="results">
   <p class="eyebrow">4 · Results</p>
   <h2>Do the models beat historical averages?</h2>
-  <div class="grid">
-    <div><h3>Approach</h3>
-      <p>Each method gives every 2026 flight a probability of not being on time. Flights
-      are placed in three bands using cutoffs set on validation weeks: the safest 30%,
-      the middle 60% and the riskiest 10% of validation flights. The bands were then
-      applied unchanged to 2026, so their sizes shift a little. A useful method puts
-      flights that end up late in the high band and flights that end up fine in the
-      low band.</p></div>
-    <div><h3>Why bands rather than one cutoff</h3>
-      <p>The standard way to pick a single "high risk" cutoff (maximizing F1, a
-      balance of catching late flights and avoiding false alarms) labels
-      {pct(ev['test_at_threshold']['logreg_not_on_time']['flagged_share'])} of all
-      flights high risk. With a quarter of flights late and a moderate signal, that is
-      what catching most late flights takes, but a label that covers half the schedule
-      tells a traveler nothing.</p></div>
-  </div>
+  <p>Before 2026 began, each method gave every 2026 flight a probability of not
+  arriving on time. The two charts below check those predictions against what
+  actually happened.</p>
+
+  <h3>What the risk labels mean</h3>
+  <p>The flight tool labels each flight low, medium or high risk. The cutoffs were set
+  on 2024 and 2025 validation weeks: low is the safest 30% of flights, high the
+  riskiest 10%. Each bar shows how flights with that label actually turned out in
+  2026.</p>
   <figure class="chart">{chart(bands_figure(ev))}</figure>
-  {bands_table}
+  <div class="implication"><h3>What it means for a traveler</h3>
+    <p>{pct(lr['low']['not_on_time'])} of low-risk flights arrived late or were
+    cancelled, against {pct(lr['high']['not_on_time'])} of high-risk flights. Picking a
+    low-risk flight over a high-risk one on the same trip cuts the chance of a problem
+    to about a third. Even in the high band more than half of flights arrive on time,
+    so the label is a guide for choosing between options. It cannot say that a given
+    flight will be late.</p></div>
+  <p class="sub">Why three labels rather than one "high risk" flag: the standard way
+  to choose a single cutoff (maximizing F1, a balance of catching late flights and
+  avoiding false alarms) flags
+  {pct(ev['test_at_threshold']['logreg_not_on_time']['flagged_share'])} of all flights.
+  A warning on half the schedule tells a traveler nothing.</p>
+
+  <h3>Comparing the methods</h3>
+  <p>To compare methods fairly, each one's 2026 flights are sorted from the safest it
+  predicted to the riskiest, and split into ten equal groups. Each point is the share
+  of a group that actually arrived late or was cancelled. A better method has a
+  steeper line: its safest groups really were safe (low on the left) and its riskiest
+  really were risky (high on the right).</p>
   <figure class="chart">{chart(decile_figure(ev, 'not_on_time',
-      'Share of 2026 flights not on time, by tenth of predicted risk',
-      'Not on time', 0.55))}</figure>
-  <div class="grid">
-    <div class="finding"><h3>Main finding</h3>
-      <p><strong>Both models separate risky flights from safe ones more sharply than
-      historical averages.</strong> In logistic regression's low band,
-      {pct(lr['low']['not_on_time'])} of flights were not on time; in its high band,
-      {pct(lr['high']['not_on_time'])}: {ratio['logreg']:.1f} times as likely. LightGBM's
-      bands are {pct(band['lightgbm']['low']['not_on_time'])} and
-      {pct(band['lightgbm']['high']['not_on_time'])}. The averages' bands are
-      {pct(bl['low']['not_on_time'])} and {pct(bl['high']['not_on_time'])}, a gap of
-      {ratio['baseline']:.1f} times. The gain comes from delays, which make up most of
-      "not on time".</p></div>
-    <div class="implication"><h3>What it means for a traveler</h3>
-      <p>Picking a low-band flight over a high-band one on the same trip cuts the
-      chance of a late or cancelled arrival to about a third. Even in the high band,
-      more than half of flights arrive on time, so the band is a guide for choosing
-      between options. It cannot say that a given flight will be late.</p></div>
-  </div>
+      'Share of each group that was actually late, cancelled or diverted (2026)',
+      'Actually not on time', 0.55))}</figure>
+  <div class="finding"><h3>Main finding</h3>
+    <p><strong>Both models separate risky flights from safe ones more sharply than
+    historical averages.</strong> Of the flights logistic regression ranked safest,
+    {pct(ev['deciles']['logreg_not_on_time'][0]['actual'])} were not on time; of those it ranked riskiest,
+    {pct(ev['deciles']['logreg_not_on_time'][-1]['actual'])}. For LightGBM the figures are {pct(ev['deciles']['lightgbm_not_on_time'][0]['actual'])}
+    and {pct(ev['deciles']['lightgbm_not_on_time'][-1]['actual'])}; for historical averages,
+    {pct(ev['deciles']['baseline_not_on_time'][0]['actual'])} and {pct(ev['deciles']['baseline_not_on_time'][-1]['actual'])}. The two models are close,
+    with LightGBM slightly sharper on delays.</p></div>
+
   <h3>All measures</h3>
   <p>ROC-AUC measures how well a method ranks flights (0.5 is random, 1.0 is perfect).
   PR-AUC measures how concentrated the actual problems are among the flights ranked
@@ -655,6 +655,10 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
 <section class="question" id="cancellations">
   <p class="eyebrow">5 · Cancellations</p>
   <h2>Can the models predict cancellations?</h2>
+  <p>The same comparison as above, for cancellations and diversions alone: each
+  method's 2026 flights sorted from safest to riskiest and split into ten equal
+  groups. A method that could predict cancellations would show a steep rise on the
+  right.</p>
   <figure class="chart">{chart(decile_figure(ev, 'disrupted',
       'Share of 2026 flights cancelled or diverted, by tenth of predicted risk',
       'Cancelled or diverted', 0.08))}</figure>

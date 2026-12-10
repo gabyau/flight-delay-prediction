@@ -397,6 +397,9 @@ ul {{ margin: 0 0 12px; padding-left: 20px; }}
 .finding {{ border-left: 4px solid var(--accent); }}
 .implication {{ border-left: 4px solid var(--warm); }}
 .grid + h3 {{ margin-top: 28px; }}
+.stack h3 {{ margin-top: 24px; }}
+.stack > div:first-child > h3:first-child {{ margin-top: 0; }}
+.stack + h3 {{ margin-top: 24px; }}
 .table-wrap {{ overflow-x: auto; margin: 16px 0 24px; }}
 table {{ border-collapse: collapse; width: 100%; font-size: 15px;
   background: var(--surface); }}
@@ -514,7 +517,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
 <section class="question" id="data">
   <p class="eyebrow">2 · Data</p>
   <h2>Every domestic flight by the major US airlines, 2024 to September 2026</h2>
-  <div class="grid">
+  <div class="stack">
     <div><h3>Source</h3>
       <p>The <a href="{DATA_URL}">BTS Reporting Carrier On-Time Performance</a>
       database: one row per scheduled flight, for the {ds['carriers']} airlines with at

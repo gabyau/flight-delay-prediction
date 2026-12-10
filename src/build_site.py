@@ -753,7 +753,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   <p class="eyebrow">6 · Where it fails</p>
   <h2>2026 was rougher than the years the models learned from</h2>
   <figure class="chart">{chart(monthly_figure(ev))}</figure>
-  <div class="grid">
+  <div class="stack">
     <div><h3>Underestimated risk</h3>
       <p>All three methods expected {pct(min(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)}
       to {pct(max(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)} of 2026 flights to be

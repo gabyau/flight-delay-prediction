@@ -524,10 +524,11 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       least 0.5% of domestic passenger revenue. It covers {ds['airports']} airports and
       {ds['routes']:,} routes. International flights are not included.</p>
       <h3>What the model predicts</h3>
-      <p>For each flight, the probability of three outcomes: on time (arrived less
-      than 15 minutes late), delayed 15+ minutes, or cancelled or diverted. The site
-      reports one number per flight: the chance it doesn't arrive on time, meaning late
-      15+ minutes, cancelled or diverted.</p></div>
+      <p>For each flight, the model predicts the probability of three outcomes
+      separately: on time (arrived less than 15 minutes late), delayed 15+ minutes, or
+      cancelled or diverted. The site then adds the last two together and reports one
+      number per flight: the chance it doesn't arrive on time. The tool also shows the
+      split between delay and cancellation.</p></div>
     <div><h3>What the model is allowed to know</h3>
       <p>Only what is known at booking: airline, origin, destination, route, month,
       day of week, scheduled departure and arrival hour, scheduled duration, distance,

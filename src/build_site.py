@@ -671,6 +671,11 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     with LightGBM slightly sharper at both ends.</p></div>
 
   <h3>All measures</h3>
+  <p>The flight tool shows travelers one combined number: the chance of being late,
+  cancelled or diverted. This table keeps delays and cancellations apart to show why
+  they were combined: the models find delayed flights better than chance, but
+  cancelled flights stay rare even among the flights they rank riskiest (see
+  section 5).</p>
   <p>The best value in each row, for each set of flights, is highlighted. ROC-AUC
   measures how well a method ranks flights (0.5 is random, 1.0 is perfect). PR-AUC
   measures how concentrated the actual problems are among the flights ranked riskiest;

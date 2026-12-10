@@ -51,6 +51,11 @@ docs/       Webpage (GitHub Pages): index.html built by src/build_site.py,
             model.json from src/export_model.py, predict.js and tool.js for the tool
 ```
 
+## Evaluation data and test cases
+
+- **Test set:** every BTS flight from January to September 2026 (5.3 million flights), held out from training. It is too large for GitHub; `src/download_data.py` downloads it from BTS, and `results/*.json` hold every metric computed on it.
+- **Test cases for the webpage tool:** `tests/js_check_cases.json` has 3,000 randomly drawn 2026 test flights, with their inputs and the Python model's probabilities. `node tests/check_predict_js.js` checks that the browser version (`docs/predict.js`) gives the same answers; it runs on a fresh copy of this repository, with no download needed. The result is in `results/js_check.json`.
+
 ## How to reproduce
 
 Requires Python 3.10+.

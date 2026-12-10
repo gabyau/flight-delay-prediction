@@ -9,7 +9,7 @@ from the file this script writes, docs/model.json. It holds:
     data: distance, typical scheduled duration and clock offset (to fill in
     the arrival hour), and how many flights it had.
 
-It also writes data/processed/js_check_cases.json: a random sample of test
+It also writes tests/js_check_cases.json: a random sample of test
 flights with their Python probabilities, used by tests/check_predict_js.js to
 confirm the browser gives the same answer.
 
@@ -147,7 +147,7 @@ def main():
             "distance": float(r["Distance"]), "month": int(r["Month"]),
             "day_of_week": int(r["DayOfWeek"]), "days_to_holiday": int(r["days_to_holiday"]),
             "python": [float(x) for x in p]})
-    path = DATA_DIR / "js_check_cases.json"
+    path = ROOT / "tests" / "js_check_cases.json"
     path.write_text(json.dumps(cases))
     print(f"Wrote {len(cases)} check cases to {path}")
     return 0

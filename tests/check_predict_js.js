@@ -12,7 +12,7 @@ const FlightRisk = require("../docs/predict.js");
 
 const root = path.join(__dirname, "..");
 const model = JSON.parse(fs.readFileSync(path.join(root, "docs", "model.json")));
-const cases = JSON.parse(fs.readFileSync(path.join(root, "data", "processed", "js_check_cases.json")));
+const cases = JSON.parse(fs.readFileSync(path.join(root, "tests", "js_check_cases.json")));
 
 let maxDiff = 0, featureMismatches = 0;
 for (const c of cases) {

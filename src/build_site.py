@@ -279,6 +279,44 @@ def table(headers, rows):
            f"<tbody>{body}</tbody></table></div>"
 
 
+def measures_table(val, test, rows):
+    """Table of every measure, grouped by data slice, with the best value in bold.
+
+    Args:
+        val (dict): Validation metrics per model, from model_metrics.json.
+        test (dict): 2026 test metrics per model, from model_metrics.json.
+        rows (list): (label, measure name, metric key, higher_is_better) tuples.
+
+    Returns:
+        str: HTML table.
+    """
+    short = {"logreg": "Logistic", "lightgbm": "LightGBM",
+             "baseline": "Averages<br><span class='sub'>no AI</span>"}
+    head2 = "".join(
+        f"<th class='num{' group-start' if k == 0 else ''}'>"
+        f"<span style='white-space:nowrap'><span class='dot' style='background:{COLORS[m]}'>"
+        f"</span>{short[m]}</span></th>"
+        for _ in range(2) for k, m in enumerate(MODELS))
+    body = []
+    for label, measure, key, higher in rows:
+        cells = []
+        for part in (val, test):
+            values = [part[m][key] for m in MODELS]
+            best = max(values) if higher else min(values)
+            for k, v in enumerate(values):
+                cls = "num" + (" group-start" if k == 0 else "") + (" best" if v == best else "")
+                cells.append(f"<td class='{cls}'>{v:.3f}</td>")
+        hint = "higher is better" if higher else "lower is better"
+        body.append(f"<tr><td>{label}<br><span class='sub'>{measure}, {hint}</span></td>"
+                    + "".join(cells) + "</tr>")
+    n = len(MODELS)
+    return f"""<div class="table-wrap"><table class="measures">
+<thead><tr><th></th><th colspan="{n}" class="group-start">Validation weeks (2024 and 2025)</th>
+<th colspan="{n}" class="group-start">Test: January to September 2026</th></tr>
+<tr><th>What it measures</th>{head2}</tr></thead>
+<tbody>{"".join(body)}</tbody></table></div>"""
+
+
 def page(mm, ev, ds, yc, cc, tn, jc):
     """Assemble the full webpage.
 
@@ -306,22 +344,15 @@ def page(mm, ev, ds, yc, cc, tn, jc):
     auc = {m: {k: test[m][f"{k}_roc_auc"] for k in ("on_time", "delayed", "disrupted")}
            for m in MODELS}
 
-    metrics_rows = []
-    for label, key, fmt in [
-        ("Log loss (lower is better)", "log_loss", "{:.3f}"),
-        ("Not on time: ROC-AUC", "on_time_roc_auc", "{:.3f}"),
-        (f"Delayed 15+ min: PR-AUC (share {pct(test['logreg']['delayed_share'], 1)})",
-         "delayed_pr_auc", "{:.3f}"),
-        (f"Cancelled or diverted: PR-AUC (share {pct(disrupted, 1)})",
-         "disrupted_pr_auc", "{:.3f}"),
-        ("Cancelled or diverted: ROC-AUC", "disrupted_roc_auc", "{:.3f}"),
-    ]:
-        metrics_rows.append([label] + [fmt.format(val[m][key]) for m in MODELS]
-                            + [fmt.format(test[m][key]) for m in MODELS])
-    metrics_table = table(
-        ["Measure", "Validation:<br>Logistic", "Validation:<br>LightGBM", "Validation:<br>Averages",
-         "Test 2026:<br>Logistic", "Test 2026:<br>LightGBM", "Test 2026:<br>Averages"],
-        metrics_rows)
+    metrics_table = measures_table(val, test, [
+        ("Accuracy of the probabilities", "Log loss", "log_loss", False),
+        ("Ranking flights by not-on-time risk", "ROC-AUC", "on_time_roc_auc", True),
+        (f"Finding delayed flights ({pct(test['logreg']['delayed_share'], 1)} of 2026 flights)",
+         "PR-AUC", "delayed_pr_auc", True),
+        (f"Finding cancelled or diverted flights ({pct(disrupted, 1)} of 2026 flights)",
+         "PR-AUC", "disrupted_pr_auc", True),
+        ("Ranking flights by cancellation risk", "ROC-AUC", "disrupted_roc_auc", True),
+    ])
 
     events_table = table(
         ["Dates", "Airline", "Flights removed", "Why"],
@@ -406,6 +437,16 @@ th, td {{ border-bottom: 1px solid var(--line); padding: 8px 10px;
 th {{ color: var(--ink-2); font-weight: 600; font-size: 14px; }}
 .sub {{ color: var(--muted); font-size: 13px; }}
 .methods {{ color: var(--ink-2); font-size: 15px; }}
+table.measures th, table.measures td {{ vertical-align: middle; }}
+table.measures .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+table.measures td:first-child {{ min-width: 250px; }}
+table.measures th.num {{ font-size: 13px; }}
+table.measures .group-start {{ border-left: 2px solid var(--line); }}
+table.measures thead tr:first-child th {{ text-align: center; color: var(--ink);
+  border-bottom: none; }}
+table.measures td.best {{ font-weight: 700; color: var(--ink); background: #eef4fc; }}
+table.measures .dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  margin-right: 5px; }}
 .methods li {{ margin-bottom: 6px; }}
 a {{ color: var(--accent); }}
 footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
@@ -630,17 +671,25 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     with LightGBM slightly sharper at both ends.</p></div>
 
   <h3>All measures</h3>
-  <p>ROC-AUC measures how well a method ranks flights (0.5 is random, 1.0 is perfect).
-  PR-AUC measures how concentrated the actual problems are among the flights ranked
-  riskiest; compare it with each outcome's share. Log loss scores the probabilities
+  <p>The best value in each row, for each set of flights, is highlighted. ROC-AUC
+  measures how well a method ranks flights (0.5 is random, 1.0 is perfect). PR-AUC
+  measures how concentrated the actual problems are among the flights ranked riskiest;
+  compare it with how common the outcome is. Log loss scores the probabilities
   themselves.</p>
   {metrics_table}
-  <p><strong>The advantage appears only on 2026.</strong> On held-out
-  2024 and 2025 weeks, the three methods are nearly tied. A likely reason: those weeks
-  come from the same years the methods learned from, so the averages benefit from
-  knowing how each route behaved in those years. On a new year that knowledge goes
-  stale, and the models' broader patterns hold up better. This is an interpretation,
-  not something tested here.</p>
+  <div class="finding"><h3>What the table shows</h3>
+    <p><strong>The models beat historical averages only on 2026.</strong> In the
+    validation columns (held-out weeks of 2024 and 2025), the three methods are nearly
+    tied: log loss {val['logreg']['log_loss']:.3f} for logistic regression,
+    {val['lightgbm']['log_loss']:.3f} for LightGBM and {val['baseline']['log_loss']:.3f}
+    for the averages. In the 2026 columns the averages fall behind: log loss
+    {test['baseline']['log_loss']:.3f} against {test['logreg']['log_loss']:.3f} and
+    {test['lightgbm']['log_loss']:.3f}, and ROC-AUC for not-on-time risk
+    {test['baseline']['on_time_roc_auc']:.3f} against {test['logreg']['on_time_roc_auc']:.3f}
+    and {test['lightgbm']['on_time_roc_auc']:.3f}. A likely reason: the validation weeks
+    come from the same years the methods learned from, so the averages benefit from
+    knowing how each route behaved in those years. On a new year that knowledge goes
+    stale. This is an interpretation, not something tested here.</p></div>
   <h3>Which model to feature</h3>
     <p>The two models tied on validation weeks (log loss
     {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}

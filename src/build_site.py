@@ -705,9 +705,11 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}
     for LightGBM). On 2026 neither is ahead across the board: LightGBM is slightly
     better at ranking the chance of not arriving on time, logistic regression at
-    ranking cancellations. LightGBM stopped
-    improving after {mm['lightgbm_rounds']} rounds, a sign that the combinations it can
-    learn add little here. Logistic regression is featured: it is as accurate, each
+    ranking cancellations. LightGBM's edge is
+    learning combinations of factors, such as evening flights from a given airport in
+    summer. It stopped improving after {mm['lightgbm_rounds']} rounds, which suggests
+    there were few such combinations to find beyond what logistic regression's one
+    weight per factor already captures. Logistic regression is featured: it is as accurate, each
     weight can be read, and it is small enough to run in the flight tool.
     LightGBM is shown alongside it for comparison.</p>
 </section>

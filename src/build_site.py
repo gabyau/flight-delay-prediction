@@ -372,12 +372,6 @@ header {{ padding: 56px 0 24px; }}
 h1 {{ font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 0 0 12px; }}
 .lede {{ color: var(--ink-2); font-size: 19px; margin: 0; max-width: 68ch; }}
 .meta {{ color: var(--muted); font-size: 14px; margin-top: 16px; }}
-.takeaways {{ display: grid; gap: 12px; margin: 24px 0 8px;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }}
-.takeaway {{ background: var(--surface); border: 1px solid var(--line);
-  border-radius: 10px; padding: 16px 18px; }}
-.takeaway b {{ display: block; font-size: 24px; line-height: 1.2; }}
-.takeaway span {{ color: var(--ink-2); font-size: 15px; }}
 header.site-header {{ padding-bottom: 0; }}
 .tabs {{ display: flex; gap: 4px; margin-top: 28px; border-bottom: 1px solid var(--line); }}
 .tabs a {{ padding: 10px 18px; text-decoration: none; color: var(--ink-2);
@@ -495,17 +489,6 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   for delays. Neither it nor the averages can predict cancellations.</p>
   <p class="meta">Tested on {millions(n['test'])} flights, January to September 2026.
   Data: US Bureau of Transportation Statistics.</p>
-  <div class="takeaways">
-    <div class="takeaway"><b>{pct(lr['low']['not_on_time'])} vs. {pct(lr['high']['not_on_time'])}</b>
-      <span>of flights not on time in the model's low and high risk bands
-      ({pct(not_on_time)} of all flights)</span></div>
-    <div class="takeaway"><b>{ratio['logreg']:.1f}× vs. {ratio['baseline']:.1f}×</b>
-      <span>how much riskier the high band is than the low band: model vs.
-      historical averages</span></div>
-    <div class="takeaway"><b>{pct(dec['logreg'][-1]['actual'], 1)}</b>
-      <span>of the model's riskiest tenth of flights were cancelled or diverted,
-      against {pct(disrupted, 1)} of all flights</span></div>
-  </div>
 </div>
 
 

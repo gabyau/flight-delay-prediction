@@ -528,8 +528,10 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       <p>For each flight, the model predicts the probability of three outcomes
       separately: on time (arrived less than 15 minutes late), delayed 15+ minutes, or
       cancelled or diverted. The site then adds the last two together and reports one
-      number per flight: the chance it doesn't arrive on time. The tool also shows the
-      split between delay and cancellation.</p></div>
+      number per flight: the chance it doesn't arrive on time. Cancellations are
+      combined with delays because, on their own, they are too rare ({pct(disrupted, 1)} of flights)
+      and too tied to events on the day to predict at booking time. Section 5 tests
+      this. The tool also shows the split between delay and cancellation.</p></div>
     <div><h3>What the model is allowed to know</h3>
       <p>Only what is known at booking: airline, origin, destination, route, month,
       day of week, scheduled departure and arrival hour, scheduled duration, distance,

@@ -525,8 +525,9 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       {ds['routes']:,} routes. International flights are not included.</p>
       <h3>What the model predicts</h3>
       <p>For each flight, the probability of three outcomes: on time (arrived less
-      than 15 minutes late), delayed 15+ minutes, or cancelled or diverted. The
-      headline risk is "not on time": the last two combined.</p></div>
+      than 15 minutes late), delayed 15+ minutes, or cancelled or diverted. The site
+      reports one number per flight: the chance it doesn't arrive on time, meaning late
+      15+ minutes, cancelled or diverted.</p></div>
     <div><h3>What the model is allowed to know</h3>
       <p>Only what is known at booking: airline, origin, destination, route, month,
       day of week, scheduled departure and arrival hour, scheduled duration, distance,

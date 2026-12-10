@@ -378,6 +378,13 @@ h1 {{ font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 0 0 12px; }}
   border-radius: 10px; padding: 16px 18px; }}
 .takeaway b {{ display: block; font-size: 24px; line-height: 1.2; }}
 .takeaway span {{ color: var(--ink-2); font-size: 15px; }}
+header.site-header {{ padding-bottom: 0; }}
+.tabs {{ display: flex; gap: 4px; margin-top: 28px; border-bottom: 1px solid var(--line); }}
+.tabs a {{ padding: 10px 18px; text-decoration: none; color: var(--ink-2);
+  font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }}
+.tabs a[aria-selected=true] {{ color: var(--ink); border-bottom-color: var(--accent); }}
+.tab-panel[hidden] {{ display: none; }}
+.tool, .report-intro {{ padding-top: 32px; }}
 .question {{ border-top: 1px solid var(--line); margin-top: 48px; padding-top: 32px; }}
 .eyebrow {{ color: var(--accent); font-weight: 600; font-size: 14px;
   letter-spacing: .04em; text-transform: uppercase; margin: 0; }}
@@ -446,29 +453,18 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
 </head>
 <body>
 <main>
-<header>
+<header class="site-header">
   <h1>Will my flight be on time?</h1>
-  <p class="lede">A model trained on 2024 and 2025 flights sorts 2026 US domestic
-  flights into low, medium and high risk of arriving late or being cancelled,
-  using only what a traveler knows when booking. It beats historical averages
-  for delays. Neither it nor the averages can predict cancellations.</p>
-  <p class="meta">Tested on {millions(n['test'])} flights, January to September 2026.
-  Data: US Bureau of Transportation Statistics.</p>
-  <div class="takeaways">
-    <div class="takeaway"><b>{pct(lr['low']['not_on_time'])} vs. {pct(lr['high']['not_on_time'])}</b>
-      <span>of flights not on time in the model's low and high risk bands
-      ({pct(not_on_time)} of all flights)</span></div>
-    <div class="takeaway"><b>{ratio['logreg']:.1f}× vs. {ratio['baseline']:.1f}×</b>
-      <span>how much riskier the high band is than the low band: model vs.
-      historical averages</span></div>
-    <div class="takeaway"><b>{pct(dec['logreg'][-1]['actual'], 1)}</b>
-      <span>of the model's riskiest tenth of flights were cancelled or diverted,
-      against {pct(disrupted, 1)} of all flights</span></div>
-  </div>
+  <p class="lede">Compare the risk of US domestic flights before you book: the chance
+  each one arrives late or is cancelled, from a model trained on two years of flights.</p>
+  <nav class="tabs" role="tablist" aria-label="Page sections">
+    <a href="#check" role="tab" id="tab-check" aria-controls="panel-check">Check your flights</a>
+    <a href="#report" role="tab" id="tab-report" aria-controls="panel-report">How the model works</a>
+  </nav>
 </header>
 
-<section class="question tool" id="tool" data-examples='{json.dumps(TOOL_EXAMPLES)}'>
-  <p class="eyebrow">Try it</p>
+<div class="tab-panel" id="panel-check" role="tabpanel" aria-labelledby="tab-check">
+<section class="tool" id="tool" data-examples='{json.dumps(TOOL_EXAMPLES)}'>
   <h2>Compare your flight options</h2>
   <p>Enter up to four nonstop US domestic flights you are choosing between. The model
   estimates each one's chance of arriving 15+ minutes late, being cancelled or being
@@ -486,9 +482,32 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   those flown in the last 12 months of data (October 2025 to September 2026).
   The browser version gives the same probabilities as the Python model on
   {jc['flights_checked']:,} test flights, to {int(-math.log10(jc['max_probability_difference']))}
-  decimal places.</p>
+  decimal places. <a href="#report">How the model was built and tested</a>.</p>
   <script id="band-stats" type="application/json">{tool_stats}</script>
 </section>
+</div>
+
+<div class="tab-panel" id="panel-report" role="tabpanel" aria-labelledby="tab-report">
+<div class="report-intro">
+  <p class="lede">A model trained on 2024 and 2025 flights sorts 2026 US domestic
+  flights into low, medium and high risk of arriving late or being cancelled,
+  using only what a traveler knows when booking. It beats historical averages
+  for delays. Neither it nor the averages can predict cancellations.</p>
+  <p class="meta">Tested on {millions(n['test'])} flights, January to September 2026.
+  Data: US Bureau of Transportation Statistics.</p>
+  <div class="takeaways">
+    <div class="takeaway"><b>{pct(lr['low']['not_on_time'])} vs. {pct(lr['high']['not_on_time'])}</b>
+      <span>of flights not on time in the model's low and high risk bands
+      ({pct(not_on_time)} of all flights)</span></div>
+    <div class="takeaway"><b>{ratio['logreg']:.1f}× vs. {ratio['baseline']:.1f}×</b>
+      <span>how much riskier the high band is than the low band: model vs.
+      historical averages</span></div>
+    <div class="takeaway"><b>{pct(dec['logreg'][-1]['actual'], 1)}</b>
+      <span>of the model's riskiest tenth of flights were cancelled or diverted,
+      against {pct(disrupted, 1)} of all flights</span></div>
+  </div>
+</div>
+
 
 <section class="question" id="problem">
   <p class="eyebrow">1 · The problem</p>
@@ -579,7 +598,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       slightly better, logistic regression cancellations. LightGBM stopped
       improving after {mm['lightgbm_rounds']} rounds, a sign that the combinations it can
       learn add little here. Logistic regression is featured: it is as accurate, each
-      weight can be read, and it is small enough to run in the tool above.
+      weight can be read, and it is small enough to run in the flight tool.
       LightGBM is shown alongside it for comparison.</p></div>
   </div>
 </section>
@@ -728,12 +747,14 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     can rerun from the raw data: <a href="{REPO_URL}">GitHub repository</a>.</li>
   </ul>
 </section>
+</div>
 
 <footer>15.561 · HW4 · Charts are interactive: hover for details. Built with the help
 of Claude Code, an AI coding agent; see the README.</footer>
 </main>
 <script src="predict.js"></script>
 <script src="tool.js"></script>
+<script src="tabs.js"></script>
 </body>
 </html>
 """

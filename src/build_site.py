@@ -400,6 +400,7 @@ ul {{ margin: 0 0 12px; padding-left: 20px; }}
 .stack h3 {{ margin-top: 24px; }}
 .stack > div:first-child > h3:first-child {{ margin-top: 0; }}
 .stack + h3 {{ margin-top: 24px; }}
+p + h3, .table-wrap + h3 {{ margin-top: 24px; }}
 .table-wrap {{ overflow-x: auto; margin: 16px 0 24px; }}
 table {{ border-collapse: collapse; width: 100%; font-size: 15px;
   background: var(--surface); }}
@@ -576,24 +577,13 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
        "summer\" on its own.",
        "A common choice for tables of mixed data like this one. Harder to explain, "
        "and prone to memorizing noise if not stopped early."]])}
-  <div class="grid">
-    <div><h3>Settings</h3>
-      <p>LightGBM is trained on 6 million randomly drawn training flights and stops
-      when validation results stop improving, which happened after
-      {mm['lightgbm_rounds']} rounds. Logistic regression is trained on 2 million.
-      Neither model was set to give rare outcomes extra weight, so its percentages
-      match how often things happen: of flights given a 10% chance of a problem, about
-      10% have one.</p></div>
-    <div><h3>Which model to feature</h3>
-      <p>The two models tied on validation weeks (log loss
-      {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}
-      for LightGBM). On 2026 neither is ahead across the board: LightGBM ranks delays
-      slightly better, logistic regression cancellations. LightGBM stopped
-      improving after {mm['lightgbm_rounds']} rounds, a sign that the combinations it can
-      learn add little here. Logistic regression is featured: it is as accurate, each
-      weight can be read, and it is small enough to run in the flight tool.
-      LightGBM is shown alongside it for comparison.</p></div>
-  </div>
+  <h3>Settings</h3>
+    <p>LightGBM is trained on 6 million randomly drawn training flights and stops
+    when validation results stop improving, which happened after
+    {mm['lightgbm_rounds']} rounds. Logistic regression is trained on 2 million.
+    Neither model was set to give rare outcomes extra weight, so its percentages
+    match how often things happen: of flights given a 10% chance of a problem, about
+    10% have one.</p>
 </section>
 
 <section class="question" id="results">
@@ -649,6 +639,15 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   knowing how each route behaved in those years. On a new year that knowledge goes
   stale, and the models' broader patterns hold up better. This is an interpretation,
   not something tested here.</p>
+  <h3>Which model to feature</h3>
+    <p>The two models tied on validation weeks (log loss
+    {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}
+    for LightGBM). On 2026 neither is ahead across the board: LightGBM ranks delays
+    slightly better, logistic regression cancellations. LightGBM stopped
+    improving after {mm['lightgbm_rounds']} rounds, a sign that the combinations it can
+    learn add little here. Logistic regression is featured: it is as accurate, each
+    weight can be read, and it is small enough to run in the flight tool.
+    LightGBM is shown alongside it for comparison.</p>
 </section>
 
 <section class="question" id="cancellations">

@@ -85,5 +85,19 @@ Every number and chart on the webpage is read from `results/*.json`, so rerunnin
 
 ## AI use
 
-Built with Claude Code. Prompts and an AI-use note will be included with the
-submission, per the course policy.
+Built with Claude Code, an AI coding agent.
+
+- **What the agent did:** found the data source, wrote all the code (download,
+  features, models, evaluation, the webpage and the in-browser tool), ran the
+  pipeline, and drafted the webpage text.
+- **What the student decided:** the problem and its user (a traveler at booking
+  time), domestic flights only, the three-outcome target and combining delays with
+  cancellations for the headline number, validation on random whole weeks,
+  excluding non-weather one-off events from training, risk bands instead of a
+  single cutoff, a two-tab site with the tool first, and revisions to the
+  webpage's charts and wording.
+- **Checks:** every number on the webpage is generated from `results/*.json` by
+  `src/build_site.py`; the browser model is checked against Python by
+  `tests/check_predict_js.js`.
+
+The full list of prompts is in the appendix of the reflection report.

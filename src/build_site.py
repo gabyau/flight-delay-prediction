@@ -27,7 +27,7 @@ CHART_CONFIG = {"displayModeBar": False, "responsive": True}
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, AXIS, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
 # Categorical slots 1-3 of the validated reference palette (colorblind-checked).
-# The featured model (logistic regression) gets slot 1.
+# The model used in the flight tool (logistic regression) gets slot 1.
 COLORS = {"logreg": "#257de0", "lightgbm": "#f47230", "baseline": "#00b894"}
 NAMES = {"lightgbm": "LightGBM", "logreg": "Logistic regression",
          "baseline": "Historical averages (no AI)"}
@@ -129,7 +129,7 @@ def chart(fig):
 def bands_figure(ev):
     """Bar chart: how 2026 flights with each risk label actually turned out.
 
-    Uses the featured model (logistic regression), whose labels the flight tool shows.
+    Uses logistic regression, the model whose labels the flight tool shows.
 
     Args:
         ev (dict): Contents of results/evaluation.json.
@@ -523,7 +523,9 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   those flown in the last 12 months of data (October 2025 to September 2026).
   The browser version gives the same probabilities as the Python model on
   {jc['flights_checked']:,} test flights, to {int(-math.log10(jc['max_probability_difference']))}
-  decimal places. <a href="#report">How the model was built and tested</a>.</p>
+  decimal places. The model behind this tool is a logistic regression trained on 2024
+  and 2025 flights; <a href="#report">How the model works</a> explains why it was
+  chosen.</p>
   <script id="band-stats" type="application/json">{tool_stats}</script>
 </section>
 </div>
@@ -622,6 +624,8 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
        "summer\" on its own.",
        "A common choice for tables of mixed data like this one. Harder to explain, "
        "and prone to memorizing noise if not stopped early."]])}
+  <p>Logistic regression is the model used in the flight tool; section 4 explains the
+  choice.</p>
   <h3>Settings</h3>
     <p>LightGBM is trained on 6 million randomly drawn training flights and stops
     when validation results stop improving, which happened after
@@ -700,7 +704,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     come from the same years the methods learned from, so the averages benefit from
     knowing how each route behaved in those years. On a new year that knowledge goes
     stale. This is an interpretation, not something tested here.</p></div>
-  <h3>Which model to feature</h3>
+  <h3>Which model the flight tool uses</h3>
     <p>The two models tied on validation weeks (log loss
     {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}
     for LightGBM). On 2026 neither is ahead across the board: LightGBM is slightly
@@ -709,9 +713,10 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     learning combinations of factors, such as evening flights from a given airport in
     summer. It stopped improving after {mm['lightgbm_rounds']} rounds, which suggests
     there were few such combinations to find beyond what logistic regression's one
-    weight per factor already captures. Logistic regression is featured: it is as accurate, each
-    weight can be read, and it is small enough to run in the flight tool.
-    LightGBM is shown alongside it for comparison.</p>
+    weight per factor already captures. Logistic regression is the model used in the flight tool,
+    because it is as accurate and simpler: you can see how much each factor raises or
+    lowers the risk, and your browser can compute it as a simple sum. LightGBM is shown
+    alongside it for comparison.</p>
 </section>
 
 <section class="question" id="cancellations">

@@ -209,16 +209,20 @@ def decile_figure(ev, outcome, title, y_title, y_max):
                  "and split into ten equal groups", y_title)
 
 
-def monthly_figure(ev):
-    """Line chart: actual vs predicted cancellation/diversion share by month of 2026.
+def monthly_figure(ev, outcome, title, y_title, storms=False):
+    """Line chart: actual vs average predicted share of an outcome, by month of 2026.
 
     Args:
         ev (dict): Contents of results/evaluation.json.
+        outcome (str): "not_on_time" or "disrupted".
+        title (str): Chart title.
+        y_title (str): Y-axis title.
+        storms (bool): Whether to mark the January and February storms.
 
     Returns:
         plotly.graph_objects.Figure: The chart.
     """
-    rows = ev["monthly"]["disrupted"]
+    rows = ev["monthly"][outcome]
     x = [MONTHS[r["month"] - 1] for r in rows]
     fig = go.Figure()
     fig.add_scatter(name="Actual", x=x, y=[r["actual"] for r in rows],
@@ -231,18 +235,21 @@ def monthly_figure(ev):
                         marker={"size": 8, "color": COLORS[m]},
                         hovertemplate=(f"<b>{NAMES[m]}</b> %{{x}}: average predicted "
                                        "%{y:.1%}<extra></extra>"))
+    if not storms:
+        fig.update_yaxes(tickformat=".0%", rangemode="tozero")
+        fig.update_layout(hovermode="x unified")
+        return style(fig, title, "", y_title, height=400)
     jan = rows[0]
     fig.add_annotation(x="Jan", y=jan["actual"], text="Winter storm, Jan 24 to 27",
                        showarrow=True, arrowhead=0, ax=90, ay=10, xanchor="left",
                        font={"color": INK, "size": 12}, arrowcolor=MUTED)
     feb = rows[1]
     fig.add_annotation(x="Feb", y=feb["actual"], text="Northeast blizzard, Feb 22 to 24",
-                       showarrow=True, arrowhead=0, ax=40, ay=-40, xanchor="left",
+                       showarrow=True, arrowhead=0, ax=170, ay=-45, xanchor="left",
                        font={"color": INK, "size": 12}, arrowcolor=MUTED)
     fig.update_yaxes(tickformat=".0%", rangemode="tozero")
     fig.update_layout(hovermode="x unified")
-    return style(fig, "Cancelled or diverted, 2026: actual vs. predicted", "",
-                 "Share of flights cancelled or diverted", height=400)
+    return style(fig, title, "", y_title, height=400)
 
 
 def date_range(start, end):
@@ -334,6 +341,13 @@ def page(mm, ev, ds, yc, cc, tn, jc):
     Returns:
         str: Complete HTML document.
     """
+    full_month = ["January", "February", "March", "April", "May", "June", "July",
+                  "August", "September"]
+    missed = [r for r in ev["monthly"]["not_on_time"] if r["actual"] - r["logreg"] > 0.03]
+    missed_parts = [f"{full_month[r['month'] - 1]} ({pct(r['actual'], 1)} actual vs. "
+                    f"{pct(r['logreg'], 1)} predicted)" for r in missed]
+    missed_text = (", ".join(missed_parts[:-1]) + " and " + missed_parts[-1]
+                   if len(missed_parts) > 1 else "".join(missed_parts))
     tool_stats = json.dumps({b: ev["risk_bands"]["logreg"]["bands"][b]
                              for b in ("low", "medium", "high")})
     test, nostorm, val = mm["test"], mm["test_no_storms"], mm["validation"]
@@ -752,15 +766,28 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
 <section class="question" id="failures">
   <p class="eyebrow">6 · Where it fails</p>
   <h2>2026 was rougher than the years the models learned from</h2>
-  <figure class="chart">{chart(monthly_figure(ev))}</figure>
+  <h3>Months the model underestimated</h3>
+  <p>The flight tool's number, the chance of not arriving on time, was close to what
+  happened in most months of 2026. Across the nine months, logistic regression
+  predicted {pct(1 - test['logreg']['on_time_mean_predicted'], 1)} and the actual share
+  was {pct(not_on_time, 1)}. It underestimated {len(missed)} months by more than
+  3 percentage points: {missed_text}. Historical averages missed the same months,
+  which points to a change in 2026 itself. The data does not show why these months
+  were worse than in 2024 and 2025.</p>
+  <figure class="chart">{chart(monthly_figure(ev, 'not_on_time',
+      'Not on time (late 15+ min, cancelled or diverted), 2026: actual vs. predicted',
+      'Share of flights not on time'))}</figure>
+  <h3>Cancellations during two storms</h3>
+  <p>All three methods expected {pct(min(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)}
+  to {pct(max(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)} of 2026 flights to be
+  cancelled or diverted; {pct(disrupted, 1)} were. Most of the gap is two storms
+  (January 24 to 27 and February 22 to 24). Without those {ds['storm_day_test_flights']:,}
+  flights the actual share is {pct(nostorm['logreg']['disrupted_share'], 1)}, close
+  to the predictions.</p>
+  <figure class="chart">{chart(monthly_figure(ev, 'disrupted',
+      'Cancelled or diverted, 2026: actual vs. predicted',
+      'Share of flights cancelled or diverted', storms=True))}</figure>
   <div class="stack">
-    <div><h3>Underestimated risk</h3>
-      <p>All three methods expected {pct(min(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)}
-      to {pct(max(test[m]['disrupted_mean_predicted'] for m in MODELS), 1)} of 2026 flights to be
-      cancelled or diverted; {pct(disrupted, 1)} were. Most of the gap is two storms
-      (January 24 to 27 and February 22 to 24). Without those {ds['storm_day_test_flights']:,}
-      flights the actual share is {pct(nostorm['logreg']['disrupted_share'], 1)}, close
-      to the predictions.</p></div>
     <div><h3>Inputs it cannot use</h3>
       <p>The model does not know the weather forecast, whether the aircraft is
       arriving late from another flight, or how the airline is staffed that day. These

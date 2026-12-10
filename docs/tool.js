@@ -88,7 +88,7 @@
         <div class="tool-context">In 2026, ${pct(s.not_on_time)} of flights the model put in the ${r.band} band were not on time.</div>
       </div>`;
     }).join("") + (ok.length
-      ? `<p class="tool-note">The model learned from 2024 and 2025 flights and was checked on January to September 2026, where it underestimated cancellations during two major storms. It knows nothing about weather forecasts or events on the day, and later years may behave differently.</p>`
+      ? `<p class="tool-note">The model learned from 2024 and 2025 flights and was checked on January to September 2026. There it underestimated risk in some months, most of all September, and missed cancellations during two major storms. It knows nothing about weather forecasts or events on the day, and later years may behave differently.</p>`
       : "");
   }
 

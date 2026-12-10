@@ -605,11 +605,11 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     to about a third. Even in the high band more than half of flights arrive on time,
     so the label is a guide for choosing between options. It cannot say that a given
     flight will be late.</p></div>
-  <p class="sub">Why three labels rather than one "high risk" flag: the standard way
-  to choose a single cutoff (maximizing F1, a balance of catching late flights and
-  avoiding false alarms) flags
+  <p class="sub">Why three labels instead of a yes/no warning: a yes/no cutoff chosen
+  the standard way, to catch as many late flights as possible without too many false
+  alarms, would warn about
   {pct(ev['test_at_threshold']['logreg_not_on_time']['flagged_share'])} of all flights.
-  A warning on half the schedule tells a traveler nothing.</p>
+  A warning on half your options doesn't help you choose between them.</p>
 
   <h3>Comparing the methods</h3>
   <p>To compare methods fairly, each one's 2026 flights are sorted from the safest it

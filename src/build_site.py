@@ -627,7 +627,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
     {pct(ev['deciles']['logreg_not_on_time'][-1]['actual'])}. For LightGBM the figures are {pct(ev['deciles']['lightgbm_not_on_time'][0]['actual'])}
     and {pct(ev['deciles']['lightgbm_not_on_time'][-1]['actual'])}; for historical averages,
     {pct(ev['deciles']['baseline_not_on_time'][0]['actual'])} and {pct(ev['deciles']['baseline_not_on_time'][-1]['actual'])}. The two models are close,
-    with LightGBM slightly sharper on delays.</p></div>
+    with LightGBM slightly sharper at both ends.</p></div>
 
   <h3>All measures</h3>
   <p>ROC-AUC measures how well a method ranks flights (0.5 is random, 1.0 is perfect).
@@ -644,8 +644,9 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   <h3>Which model to feature</h3>
     <p>The two models tied on validation weeks (log loss
     {val['logreg']['log_loss']:.3f} for logistic regression, {val['lightgbm']['log_loss']:.3f}
-    for LightGBM). On 2026 neither is ahead across the board: LightGBM ranks delays
-    slightly better, logistic regression cancellations. LightGBM stopped
+    for LightGBM). On 2026 neither is ahead across the board: LightGBM is slightly
+    better at ranking the chance of not arriving on time, logistic regression at
+    ranking cancellations. LightGBM stopped
     improving after {mm['lightgbm_rounds']} rounds, a sign that the combinations it can
     learn add little here. Logistic regression is featured: it is as accurate, each
     weight can be read, and it is small enough to run in the flight tool.

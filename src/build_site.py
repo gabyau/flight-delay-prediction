@@ -314,7 +314,9 @@ def measures_table(val, test, rows):
 <thead><tr><th></th><th colspan="{n}" class="group-start">Validation weeks (2024 and 2025)</th>
 <th colspan="{n}" class="group-start">Test: January to September 2026</th></tr>
 <tr><th>What it measures</th>{head2}</tr></thead>
-<tbody>{"".join(body)}</tbody></table></div>"""
+<tbody>{"".join(body)}</tbody></table>
+<p class="table-legend"><span class="swatch"></span>Best value in the row, compared
+within each set of flights (validation weeks, or 2026)</p></div>"""
 
 
 def page(mm, ev, ds, yc, cc, tn, jc):
@@ -444,7 +446,10 @@ table.measures th.num {{ font-size: 13px; }}
 table.measures .group-start {{ border-left: 2px solid var(--line); }}
 table.measures thead tr:first-child th {{ text-align: center; color: var(--ink);
   border-bottom: none; }}
-table.measures td.best {{ font-weight: 700; color: var(--ink); background: #eef4fc; }}
+table.measures td.best {{ font-weight: 700; color: var(--ink); background: #dce9f8; }}
+.table-legend {{ color: var(--ink-2); font-size: 13px; margin: 8px 0 0; }}
+.table-legend .swatch {{ display: inline-block; width: 14px; height: 14px;
+  background: #dce9f8; border: 1px solid #b7cfee; vertical-align: -2px; margin-right: 6px; }}
 table.measures .dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%;
   margin-right: 5px; }}
 .methods li {{ margin-bottom: 6px; }}
@@ -676,7 +681,7 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
   they were combined: the models find delayed flights better than chance, but
   cancelled flights stay rare even among the flights they rank riskiest (see
   section 5).</p>
-  <p>The best value in each row, for each set of flights, is highlighted. ROC-AUC
+  <p>ROC-AUC
   measures how well a method ranks flights (0.5 is random, 1.0 is perfect). PR-AUC
   measures how concentrated the actual problems are among the flights ranked riskiest;
   compare it with how common the outcome is. Log loss scores the probabilities

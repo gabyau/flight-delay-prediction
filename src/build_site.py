@@ -539,8 +539,10 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
       <p>Models learn from 2024 and 2025 ({millions(n['train'])} flights). A random
       {ds['validation_weeks']} whole weeks ({millions(n['validation'])} flights) are held
       out for tuning and for setting the risk bands; whole weeks, so that a storm is
-      never split between learning and checking. All results are on January to
-      September 2026 ({millions(n['test'])} flights), which no model saw.</p></div>
+      never split between learning and checking. To test the models, they predicted
+      every flight from January to September 2026 ({millions(n['test'])} flights), and
+      the predictions were compared with what happened. No model saw these flights
+      during training.</p></div>
   </div>
   <h3>One-off events removed from training</h3>
   <p>Storms are kept: they are how seasonal risk shows up, and a model should learn
@@ -563,8 +565,9 @@ footer {{ color: var(--muted); font-size: 14px; margin-top: 48px; }}
        "Transparent and needs no training. Uses at most four factors at once, and "
        "memorizes how specific routes behaved in the years it has seen."],
       ["<b>Logistic regression</b>",
-       "Adds up a weight for each factor (airline, airport, hour, month and so on) "
-       "and turns the total into three probabilities.",
+       "Gives each factor (airline, airport, hour, month and so on) a weight that "
+       "raises or lowers the chance of a flight being on time, delayed, or cancelled "
+       "or diverted.",
        "Simple, fast (about a minute to train) and each weight can be read. Cannot "
        "learn combinations unless they are built in by hand."],
       ["<b>LightGBM</b> (gradient-boosted trees)",
